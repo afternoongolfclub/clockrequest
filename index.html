@@ -246,7 +246,7 @@ dialog.picker::backdrop{background:rgba(10,12,15,.45)}
   .cg input,.cg2 input{padding:6px 7px;font-size:12.5px}
 }
 .tot{display:grid;gap:9px}
-.tot .r{display:grid;grid-template-columns:minmax(0,1fr) 92px 92px;align-items:baseline;gap:10px;font-size:14px;color:var(--ink-2)}
+.tot .r{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,80px);align-items:baseline;gap:10px;font-size:14px;color:var(--ink-2)}
 .tot .r>b{text-align:right;white-space:nowrap}
 .tot .r small{display:block;font-size:11px;font-weight:400;color:var(--muted)}
 .tot .r.hdr b{font-size:12px;color:var(--muted);font-weight:600}
@@ -256,7 +256,7 @@ dialog.picker::backdrop{background:rgba(10,12,15,.45)}
 .tot .big b{font-size:19px;font-weight:700}
 .tot b.price,.tot .price{color:var(--brass-ink);font-weight:700}
 footer.foot{border-top:1px solid var(--rule);padding-block:20px;color:var(--muted);font-size:12.5px}
-.styles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.styles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 @media (max-width:520px){.styles .clockfig{height:150px}}
 .howto{display:none;margin-top:12px;width:100%;text-align:center;text-decoration:none}
 .howto.on{display:block}
@@ -344,7 +344,7 @@ body.asm-open{overflow:hidden}
     <div class="sheet">
       <section class="card">
         <div class="cardhead"><span class="step">01</span><h2>Clock</h2></div>
-        <p class="cardnote">A free-standing post clock that twist-locks together with no glue. Two heights.</p>
+        <p class="cardnote">A free-standing post clock that twist-locks together with no glue. Three heights.</p>
         <div class="styles" id="styles"></div>
       </section>
 
@@ -522,6 +522,7 @@ var SLOTS=[
 
 var STYLES=[
   {id:"post516", name:"Post clock · 516 mm (20.3 in)", desc:"Free-standing, 516 mm (20.3 in) tall, 103 mm (4.1 in) dial."},
+  {id:"post440", name:"Post clock · 440 mm (17.3 in)", desc:"Free-standing, 440 mm (17.3 in) tall, 93 mm (3.6 in) dial."},
   {id:"post363", name:"Post clock · 363 mm (14.3 in)", desc:"Free-standing, 363 mm (14.3 in) tall, 83 mm (3.3 in) dial."}
 ];
 var POST_LAYOUT={id:"post", fields:["topA","dial","bottom"], labels:{topA:"Club name (arched over the dial)", dial:"Line on the dial, under the XII (optional)", bottom:"Line under the dial"}};
@@ -596,7 +597,8 @@ function styleText(el,fill){
 
 var caps={};
 function isPost(){ return true; }
-function sizeKey(){ return S.style==="post363" ? "363" : "516"; }
+var SIZE_OF={post516:"516",post440:"440",post363:"363"};
+function sizeKey(){ return SIZE_OF[S.style]||"516"; }
 function renderPost(){
   var g=PG && PG[sizeKey()]; if(!g) return;
   var body=S.fil.body.hex, acc=S.fil.accent.hex, dial=S.fil.dial.hex, num=S.fil.numeral.hex;
@@ -815,14 +817,14 @@ function styleGlyph(id){
 /* both clocks drawn at the same mm-per-pixel, so the cards show the real difference in height */
 var CARD_H=(window.innerWidth<=520?136:168), cardKey="";
 function clockFig(id){
-  var key=id==="post363"?"363":"516";
+  var key=SIZE_OF[id]||"516";
   return '<span class="clockfig" aria-hidden="true"><canvas data-k="'+key+'"></canvas>'+
          '<span class="hline" data-k="'+key+'"><b>'+key+' mm<br>'+inch(+key)+' in</b></span></span>';
 }
 function paintCards(cols){
   var ck=cols.join(); if(ck===cardKey) return; cardKey=ck;
-  Promise.all([picData("516"),picData("363")]).then(function(ds){
-    var R={"516":ds[0],"363":ds[1]}, tall=picRows(ds[0]), sc=CARD_H/(tall.bot-tall.top+1);
+  Promise.all([picData("516"),picData("440"),picData("363")]).then(function(ds){
+    var R={"516":ds[0],"440":ds[1],"363":ds[2]}, tall=picRows(ds[0]), sc=CARD_H/(tall.bot-tall.top+1);
     Array.prototype.forEach.call(document.querySelectorAll(".clockfig canvas"),function(cv){
       var k=cv.getAttribute("data-k"), d=R[k], rw=picRows(d);
       cv.width=d.w; cv.height=d.h;
@@ -940,7 +942,7 @@ $("pkClose").addEventListener("click",closePicker);
    one-bit mask, previews it in the accent filament, and sends it as the print file, so the preview
    and the plate come from the same pixels. */
 var CREST={mask:null,w:0,h:0,invert:false,cut:0.5,tint:{},printUrl:null,survive:{}};
-var CREST_MM={"516":18,"363":14};          /* logo width inside the gold ring, mm */
+var CREST_MM={"516":18,"440":16,"363":14};          /* logo width inside the gold ring, mm */
 function crestBuild(img){
   /* always trace at 512 px: small logos are smoothed up so edges come out clean, not blocky */
   var M=512, sc=M/Math.max(img.naturalWidth||img.width||M, img.naturalHeight||img.height||M);
@@ -1056,7 +1058,7 @@ function crestNote(){
   if(!S.logoName) return;
   var n=$("crestNote");
   if(!CREST.mask){ n.textContent="Nothing in this image would stand up in gold. Try Swap raised and flat."; n.className="crestnote warn"; return; }
-  var size=(S.style==="post363"?"363":"516"), q=crestSurvive(size), pct=Math.round(q.pct*100), bad=[];
+  var size=sizeKey(), q=crestSurvive(size), pct=Math.round(q.pct*100), bad=[];
   if(q.stroke>0.6) bad.push("parts of it are thinner than a 0.5 mm (0.02 in) line and may print thin or drop out");
   else if(pct<93) bad.push("only "+pct+"% of the detail holds at a 0.5 mm (0.02 in) line, so fine parts will soften or drop out");
   if(q.gaps>1.5) bad.push("some gaps are narrower than 0.4 mm (0.02 in) and may fill in");
@@ -1199,7 +1201,7 @@ function briefText(){
   SLOTS.forEach(function(s){ o.push("- "+s.role+": "+f[s.key].series+" "+f[s.key].name+" "+f[s.key].hex); });
   o.push("");
   o.push("ORDER JSON (same as requests/"+ORDER_ID+"/order.json; save it yourself only if that folder is missing)");
-  o.push(JSON.stringify({size:(S.style==="post363"?"363":"516"), club_name:S.topA||"", dial_text:S.dial||"", lower_line:S.bottom||"",
+  o.push(JSON.stringify({size:sizeKey(), club_name:S.topA||"", dial_text:S.dial||"", lower_line:S.bottom||"",
     crest:S.logoName||"", ams:[f.body.hex,f.accent.hex,f.dial.hex,f.numeral.hex], printer:"p1s"}));
   o.push("");
   o.push("DELIVER");

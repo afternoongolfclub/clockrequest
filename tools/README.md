@@ -12,7 +12,7 @@ reproducible rather than being folklore.
 The preview's assets sit in the repo root next to `index.html`:
 `post_geom.json` (view, overlay matrix, lettering positions per size),
 `shade_*.png` / `mask_*.png` (the render and its filament mask, recoloured
-live), and the assembly animation (`assembly.html?size=516|363`,
+live), and the assembly animation (`assembly.html?size=516|440|363`,
 `manifest_*.json`, `meshes_*.b64.txt`).
 
 ## Regenerating

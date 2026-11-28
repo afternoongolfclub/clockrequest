@@ -123,7 +123,7 @@ function briefText(){
   SLOTS.forEach(function(s){ o.push("- "+s.role+": "+f[s.key].series+" "+f[s.key].name+" "+f[s.key].hex); });
   o.push("");
   o.push("ORDER JSON (same as requests/"+ORDER_ID+"/order.json; save it yourself only if that folder is missing)");
-  o.push(JSON.stringify({size:(S.style==="post363"?"363":"516"), club_name:S.topA||"", dial_text:S.dial||"", lower_line:S.bottom||"",
+  o.push(JSON.stringify({size:sizeKey(), club_name:S.topA||"", dial_text:S.dial||"", lower_line:S.bottom||"",
     crest:S.logoName||"", ams:[f.body.hex,f.accent.hex,f.dial.hex,f.numeral.hex], printer:"p1s"}));
   o.push("");
   o.push("DELIVER");

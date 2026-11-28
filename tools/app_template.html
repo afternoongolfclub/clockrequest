@@ -233,7 +233,7 @@ dialog.picker::backdrop{background:rgba(10,12,15,.45)}
   .cg input,.cg2 input{padding:6px 7px;font-size:12.5px}
 }
 .tot{display:grid;gap:9px}
-.tot .r{display:grid;grid-template-columns:minmax(0,1fr) 92px 92px;align-items:baseline;gap:10px;font-size:14px;color:var(--ink-2)}
+.tot .r{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,80px);align-items:baseline;gap:10px;font-size:14px;color:var(--ink-2)}
 .tot .r>b{text-align:right;white-space:nowrap}
 .tot .r small{display:block;font-size:11px;font-weight:400;color:var(--muted)}
 .tot .r.hdr b{font-size:12px;color:var(--muted);font-weight:600}
@@ -243,7 +243,7 @@ dialog.picker::backdrop{background:rgba(10,12,15,.45)}
 .tot .big b{font-size:19px;font-weight:700}
 .tot b.price,.tot .price{color:var(--brass-ink);font-weight:700}
 footer.foot{border-top:1px solid var(--rule);padding-block:20px;color:var(--muted);font-size:12.5px}
-.styles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.styles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 @media (max-width:520px){.styles .clockfig{height:150px}}
 .howto{display:none;margin-top:12px;width:100%;text-align:center;text-decoration:none}
 .howto.on{display:block}
@@ -336,7 +336,7 @@ body.asm-open{overflow:hidden}
     <div class="sheet">
       <section class="card">
         <div class="cardhead"><span class="step">01</span><h2>Clock</h2></div>
-        <p class="cardnote">A free-standing post clock that twist-locks together with no glue. Two heights.</p>
+        <p class="cardnote">A free-standing post clock that twist-locks together with no glue. Three heights.</p>
         <div class="styles" id="styles"></div>
       </section>
 
@@ -436,6 +436,7 @@ body.asm-open{overflow:hidden}
         <div class="cardhead"><span class="step">01</span><h2>Filament</h2></div>
         <div class="zoomsw costsize" id="costSize" role="group" aria-label="Clock size for these weights">
           <button type="button" data-k="516" aria-pressed="true">516 mm (20.3 in)</button>
+          <button type="button" data-k="440" aria-pressed="false">440 mm (17.3 in)</button>
           <button type="button" data-k="363" aria-pressed="false">363 mm (14.3 in)</button>
         </div>
         <p class="cardnote">Weights are per clock for the size picked above, worked out from the P1S plate files as a 1 mm skin plus 15% infill. When you slice a plate, replace them with what Bambu Studio reports. Prices per kilo are shared by both sizes.</p>
@@ -551,6 +552,7 @@ var SLOTS=[
 
 var STYLES=[
   {id:"post516", name:"Post clock · 516 mm (20.3 in)", desc:"Free-standing, 516 mm (20.3 in) tall, 103 mm (4.1 in) dial."},
+  {id:"post440", name:"Post clock · 440 mm (17.3 in)", desc:"Free-standing, 440 mm (17.3 in) tall, 93 mm (3.6 in) dial."},
   {id:"post363", name:"Post clock · 363 mm (14.3 in)", desc:"Free-standing, 363 mm (14.3 in) tall, 83 mm (3.3 in) dial."}
 ];
 var POST_LAYOUT={id:"post", fields:["topA","dial","bottom"], labels:{topA:"Club name (arched over the dial)", dial:"Line on the dial, under the XII (optional)", bottom:"Line under the dial"}};
@@ -625,7 +627,8 @@ function styleText(el,fill){
 
 var caps={};
 function isPost(){ return true; }
-function sizeKey(){ return S.style==="post363" ? "363" : "516"; }
+var SIZE_OF={post516:"516",post440:"440",post363:"363"};
+function sizeKey(){ return SIZE_OF[S.style]||"516"; }
 function renderPost(){
   var g=PG && PG[sizeKey()]; if(!g) return;
   var body=S.fil.body.hex, acc=S.fil.accent.hex, dial=S.fil.dial.hex, num=S.fil.numeral.hex;
@@ -843,14 +846,14 @@ function styleGlyph(id){
 /* both clocks drawn at the same mm-per-pixel, so the cards show the real difference in height */
 var CARD_H=(window.innerWidth<=520?136:168), cardKey="";
 function clockFig(id){
-  var key=id==="post363"?"363":"516";
+  var key=SIZE_OF[id]||"516";
   return '<span class="clockfig" aria-hidden="true"><canvas data-k="'+key+'"></canvas>'+
          '<span class="hline" data-k="'+key+'"><b>'+key+' mm<br>'+inch(+key)+' in</b></span></span>';
 }
 function paintCards(cols){
   var ck=cols.join(); if(ck===cardKey) return; cardKey=ck;
-  Promise.all([picData("516"),picData("363")]).then(function(ds){
-    var R={"516":ds[0],"363":ds[1]}, tall=picRows(ds[0]), sc=CARD_H/(tall.bot-tall.top+1);
+  Promise.all([picData("516"),picData("440"),picData("363")]).then(function(ds){
+    var R={"516":ds[0],"440":ds[1],"363":ds[2]}, tall=picRows(ds[0]), sc=CARD_H/(tall.bot-tall.top+1);
     Array.prototype.forEach.call(document.querySelectorAll(".clockfig canvas"),function(cv){
       var k=cv.getAttribute("data-k"), d=R[k], rw=picRows(d);
       cv.width=d.w; cv.height=d.h;
@@ -968,7 +971,7 @@ $("pkClose").addEventListener("click",closePicker);
    one-bit mask, previews it in the accent filament, and sends it as the print file, so the preview
    and the plate come from the same pixels. */
 var CREST={mask:null,w:0,h:0,invert:false,cut:0.5,tint:{},printUrl:null,survive:{}};
-var CREST_MM={"516":18,"363":14};          /* logo width inside the gold ring, mm */
+var CREST_MM={"516":18,"440":16,"363":14};          /* logo width inside the gold ring, mm */
 function crestBuild(img){
   /* always trace at 512 px: small logos are smoothed up so edges come out clean, not blocky */
   var M=512, sc=M/Math.max(img.naturalWidth||img.width||M, img.naturalHeight||img.height||M);
@@ -1084,7 +1087,7 @@ function crestNote(){
   if(!S.logoName) return;
   var n=$("crestNote");
   if(!CREST.mask){ n.textContent="Nothing in this image would stand up in gold. Try Swap raised and flat."; n.className="crestnote warn"; return; }
-  var size=(S.style==="post363"?"363":"516"), q=crestSurvive(size), pct=Math.round(q.pct*100), bad=[];
+  var size=sizeKey(), q=crestSurvive(size), pct=Math.round(q.pct*100), bad=[];
   if(q.stroke>0.6) bad.push("parts of it are thinner than a 0.5 mm (0.02 in) line and may print thin or drop out");
   else if(pct<93) bad.push("only "+pct+"% of the detail holds at a 0.5 mm (0.02 in) line, so fine parts will soften or drop out");
   if(q.gaps>1.5) bad.push("some gaps are narrower than 0.4 mm (0.02 in) and may fill in");
@@ -1326,7 +1329,7 @@ async function loadInbox(){
         '<h4>'+esc(r.club||"Untitled")+' · '+esc(String(r.qty||1))+
           (web?' <span class="src">Website</span>':'')+'</h4>'+
         '<div class="when">'+esc(when)+(web&&r.requestId?' · '+esc(r.requestId):'')+'</div><dl>'+
-        '<dt>Clock</dt><dd>'+esc(({wall:"Club clock",post516:"Post clock 516 mm (20.3 in)",post363:"Post clock 363 mm (14.3 in)"})[r.style||"wall"]||r.style)+'</dd>'+
+        '<dt>Clock</dt><dd>'+esc(({wall:"Club clock",post516:"Post clock 516 mm (20.3 in)",post440:"Post clock 440 mm (17.3 in)",post363:"Post clock 363 mm (14.3 in)"})[r.style||"wall"]||r.style)+'</dd>'+
         '<dt>Layout</dt><dd>'+esc(r.layout||"")+'</dd>'+
         '<dt>Crown</dt><dd>'+esc(l.topA||"")+(l.topB?" / "+esc(l.topB):"")+'</dd>'+
         '<dt>Lower</dt><dd>'+esc(l.bottom||"")+'</dd>'+
@@ -1362,6 +1365,7 @@ async function loadInbox(){
    volumes. Replace any figure with what Bambu Studio reports once you slice. */
 var COST={
   sizes:{"516":{label:"516 mm (20.3 in)", g:{body:381.0, accent:19.8, dial:24.5, black:1.9, purge:42.3}},
+         "440":{label:"440 mm (17.3 in)", g:{body:282.3, accent:13.1, dial:20.0, black:1.7, purge:36.6}},
          "363":{label:"363 mm (14.3 in)", g:{body:189.4, accent:8.4,  dial:16.4, black:1.5, purge:31.9}}},
   fil:[{k:"body",  label:"Housing, post and base", rate:20},
        {k:"accent",label:"Gold trim and lettering", rate:20},
@@ -1379,7 +1383,7 @@ var COST={
 function num(v){ var n=parseFloat(v); return (isFinite(n)&&n>=0)?n:0; }
 function money(n){ return "$"+(Math.round(n*100)/100).toFixed(2); }
 function batchDiv(k){ return k==="purge" ? Math.max(1,COST.batch||1) : 1; }
-function sizeOf(style){ return style==="post363" ? "363" : "516"; }
+function sizeOf(style){ return SIZE_OF[style]||"516"; }
 function costCalc(size){
   var G=COST.sizes[size||COST.size].g, f=0,o=0,g=0,i,r,d;
   for(i=0;i<COST.fil.length;i++){
@@ -1405,10 +1409,10 @@ function costRender(){
     ? "Purge is spent per color-change layer, not per part, so "+COST.batch+" clocks a run split it "+COST.batch+" ways: "
       +((G.purge||0)/COST.batch).toFixed(0)+" g each."
     : "One clock a run carries the whole purge by itself.";
-  var cols=["516","363"].map(function(k){ return {k:k, c:costCalc(k)}; });
+  var cols=["516","440","363"].map(function(k){ return {k:k, c:costCalc(k)}; });
   function row(lbl,fn,cls){ return '<div class="r'+(cls?" "+cls:"")+'"><span>'+lbl+'</span>'+cols.map(function(x){ return '<b>'+fn(x.c)+'</b>'; }).join("")+'</div>'; }
   $("costOut").innerHTML=
-    '<div class="r hdr"><span></span><b>516 mm<br>20.3 in</b><b>363 mm<br>14.3 in</b></div>'+
+    '<div class="r hdr"><span></span><b>516 mm<br>20.3 in</b><b>440 mm<br>17.3 in</b><b>363 mm<br>14.3 in</b></div>'+
     row("Filament",function(c){ return money(c.fil)+'<small>'+c.grams.toFixed(0)+' g</small>'; })+
     row("Everything else",function(c){ return money(c.other); })+
     row("Scrap allowance",function(c){ return money(c.scrap); })+
@@ -1465,7 +1469,7 @@ async function loadCostConfig(){
     if(Array.isArray(d.fil)) d.fil.forEach(function(x){
       COST.fil.forEach(function(r){ if(x&&r.k===x.k) r.rate=num(x.rate); });
     });
-    if(d.grams && typeof d.grams==="object") ["516","363"].forEach(function(k){
+    if(d.grams && typeof d.grams==="object") ["516","440","363"].forEach(function(k){
       var src=d.grams[k]; if(!src) return;
       Object.keys(COST.sizes[k].g).forEach(function(f){ if(typeof src[f]==="number") COST.sizes[k].g[f]=num(src[f]); });
     });
@@ -1484,7 +1488,7 @@ $("costSave").addEventListener("click",async function(){
     await DB.doc("config/costing").set({
       updatedAt:new Date().toISOString(),
       fil:COST.fil.map(function(r){ return {k:r.k,rate:r.rate}; }),
-      grams:{"516":COST.sizes["516"].g, "363":COST.sizes["363"].g},
+      grams:{"516":COST.sizes["516"].g, "440":COST.sizes["440"].g, "363":COST.sizes["363"].g},
       other:COST.other.map(function(r){ return {k:r.k,v:r.v}; }),
       scrap:COST.scrap, margin:COST.margin, batch:COST.batch
     });

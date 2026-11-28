@@ -52,7 +52,7 @@ li small{display:block;color:var(--muted);font-size:13.5px;line-height:1.4}
 <header>
   <a class="backlink" id="backLink" href="./">← Back to the order form</a>
   <h1>How a Club Clocks post clock goes together</h1>
-  <div class="ver" role="group" aria-label="Clock size"><button id="v516" class="on" aria-pressed="true">Original · 516 mm (20.3 in)</button><button id="v363" aria-pressed="false">Small · 363 mm (14.3 in)</button></div>
+  <div class="ver" role="group" aria-label="Clock size"><button id="v516" class="on" aria-pressed="true">Original · 516 mm (20.3 in)</button><button id="v440" aria-pressed="false">Medium · 440 mm (17.3 in)</button><button id="v363" aria-pressed="false">Small · 363 mm (14.3 in)</button></div>
   <p>Two sizes, same steps: pick a size, then follow it bottom to top and through a battery change. Drag to turn the clock, scroll or pinch to zoom, or pick any step on the right.</p>
 </header>
 <script>
@@ -172,7 +172,7 @@ async function load(v){
 let started = false;
 async function switchTo(v){
   version = v; playAll = false; playBtn.textContent = 'Play all';
-  for (const id of ['516','363']){ const b = document.getElementById('v'+id); b.classList.toggle('on', id===v); b.setAttribute('aria-pressed', id===v); }
+  for (const id of ['516','440','363']){ const b = document.getElementById('v'+id); b.classList.toggle('on', id===v); b.setAttribute('aria-pressed', id===v); }
   await load(v); go(cur, true); if (!started){ started = true; loop(); }
 }
 function apply(name){ const s = parts[name]; s.grp.visible = s.vis;
@@ -238,8 +238,9 @@ list.addEventListener('click', e => { const b = e.target.closest('button[data-i]
 document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(cur+1); if (e.key === 'ArrowLeft') go(cur-1, true); });
 controls.addEventListener('start', () => { camGoal = null; });
 document.getElementById('v516').onclick = () => switchTo('516');
+document.getElementById('v440').onclick = () => switchTo('440');
 document.getElementById('v363').onclick = () => switchTo('363');
-resize(); switchTo(new URLSearchParams(location.search).get('size') === '363' ? '363' : '516').catch(err => { document.getElementById('load').textContent = 'Could not load the parts: ' + err.message; });
+resize(); switchTo(['440','363'].includes(new URLSearchParams(location.search).get('size')) ? new URLSearchParams(location.search).get('size') : '516').catch(err => { document.getElementById('load').textContent = 'Could not load the parts: ' + err.message; });
 }
 </script>
 </body>
