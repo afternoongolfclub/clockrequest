@@ -427,12 +427,12 @@ async function api(path,opt){
 }
 // photos are shrunk in the browser to a long side of 2000 px as JPEG, so phone pictures upload quickly
 // iPhone HEIC photos: Safari can read them, most other browsers can't, so they go through heic2any
-// (loaded only when needed). Either way what is stored is always a JPEG.
+// heic-to, a current libheif build (loaded only when needed). Either way what is stored is always a JPEG.
 const isHeic=f=>/^image\/hei[cf]/i.test(f.type||"")||/\.(heic|heif)$/i.test(f.name||"");
 let heicLib=null;
 function loadHeic(){
-  return heicLib||(heicLib=new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src="/admin/vendor/heic2any.min.js";
-    sc.onload=()=>res(window.heic2any); sc.onerror=()=>{ heicLib=null; rej(new Error("Couldn't load the HEIC converter")); }; document.head.appendChild(sc); }));
+  return heicLib||(heicLib=new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src="/admin/vendor/heic-to.js";
+    sc.onload=()=>window.HeicTo?res(window.HeicTo):(heicLib=null,rej(new Error("Couldn't load the HEIC converter"))); sc.onerror=()=>{ heicLib=null; rej(new Error("Couldn't load the HEIC converter")); }; document.head.appendChild(sc); }));
 }
 const readImg=f=>createImageBitmap(f,{imageOrientation:"from-image"}).catch(()=>new Promise((res,rej)=>{ const u=URL.createObjectURL(f), i=new Image();
   i.onload=()=>{ URL.revokeObjectURL(u); res(i); }; i.onerror=()=>{ URL.revokeObjectURL(u); rej(new Error("Couldn't read "+(f.name||"that file")+" as a picture")); }; i.src=u; }));
@@ -445,8 +445,11 @@ async function shrink(file,max,note){
     if(!img){
       if(note) note("Converting "+file.name+" from HEIC to JPEG…");
       const h=await loadHeic();
-      let jpg; try{ jpg=await h({blob:file,toType:"image/jpeg",quality:.92}); }catch(e){ throw new Error("Couldn't convert "+file.name+" from HEIC"); }
-      img=await readImg(Array.isArray(jpg)?jpg[0]:jpg);
+      let jpg;
+      try{ jpg=await h({blob:file,type:"image/jpeg",quality:.92}); }
+      catch(e){ const why=String((e&&e.message)||e||"").slice(0,160); console.error("HEIC conversion failed",e);
+        throw new Error("Couldn't convert "+file.name+" from HEIC"+(why?" ("+why+")":"")+". Try sharing it as a JPEG, or set iPhone Camera → Formats → Most Compatible"); }
+      img=await readImg(jpg);
     }
   }
   const k=Math.min(1,(max||2000)/Math.max(img.width,img.height)), c=document.createElement("canvas");
