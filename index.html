@@ -123,10 +123,11 @@ section.card{background:var(--surface);border:1px solid var(--rule);border-radiu
 .lay .glyph{display:block;width:100%;height:auto;margin-bottom:8px}
 .clockfig{display:flex;align-items:flex-end;justify-content:center;gap:10px;height:184px;padding-top:8px;margin-bottom:10px;overflow:hidden}
 .clockfig canvas{display:block;flex:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.18))}
-.hline{position:relative;flex:none;width:34px;border-left:1px solid var(--muted);align-self:flex-end}
+.hline{position:relative;flex:none;width:40px;border-left:1px solid var(--muted);align-self:flex-end}
 .hline::before,.hline::after{content:"";position:absolute;left:-5px;width:9px;border-top:1px solid var(--muted)}
 .hline::before{top:0}.hline::after{bottom:0}
-.hline b{position:absolute;left:6px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.hline b{position:absolute;left:6px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:600;color:var(--ink-2);white-space:nowrap;line-height:1.25}
+.hline b small{display:block;font-size:10px;font-weight:500;color:var(--muted)}
 .lay .nm{display:block;font-weight:600;font-size:13px}
 .lay .ds{display:block;color:var(--muted);font-size:12px;line-height:1.35;margin-top:3px}
 
@@ -257,7 +258,11 @@ dialog.picker::backdrop{background:rgba(10,12,15,.45)}
 .tot b.price,.tot .price{color:var(--brass-ink);font-weight:700}
 footer.foot{border-top:1px solid var(--rule);padding-block:20px;color:var(--muted);font-size:12.5px}
 .styles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-@media (max-width:520px){.styles .clockfig{height:150px}}
+@media (max-width:520px){.styles .clockfig{height:150px;gap:4px}}
+.hcap{display:none}
+/* phones: three narrow cards, so the housing figure moves under the picture */
+@media (max-width:520px){.hline{width:8px}.hline b{display:none}
+  .hcap{display:block;font-size:11px;line-height:1.3;color:var(--ink-2);text-align:center;margin:-4px 0 8px}.hcap small{display:block;color:var(--muted);font-size:10px}}
 .howto{display:none;margin-top:12px;width:100%;text-align:center;text-decoration:none}
 .howto.on{display:block}
 #post text{font-family:var(--print)}
@@ -598,6 +603,8 @@ function styleText(el,fill){
 var caps={};
 function isPost(){ return true; }
 var SIZE_OF={post516:"516",post440:"440",post363:"363"};
+/* height of the housing (the head piece, from where it sits on the column to the top), from the part manifests */
+var HOUSING_MM={"516":187.5,"440":168.8,"363":151.9};
 function sizeKey(){ return SIZE_OF[S.style]||"516"; }
 function renderPost(){
   var g=PG && PG[sizeKey()]; if(!g) return;
@@ -685,7 +692,7 @@ function renderPost(){
   }
   $("postPic").style.setProperty("--zs",zs.toFixed(3));
   $("zoomWrap").classList.toggle("zoomed",!!S.zoom);
-  $("dimNote").textContent="Post clock "+mmIn(g.height)+" tall · head "+mmIn(g.head_w)+" wide · dial Ø"+mmIn(g.dial_d);
+  $("dimNote").textContent="Post clock "+mmIn(g.height)+" tall · housing "+mmIn(Math.round(HOUSING_MM[sizeKey()]||0))+" tall, "+mmIn(g.head_w)+" wide · dial Ø"+mmIn(g.dial_d);
   $("howTo").href="assembly.html?size="+sizeKey();
 }
 /* ---------- rendered picture, recolored live ----------
@@ -819,7 +826,8 @@ var CARD_H=(window.innerWidth<=520?136:168), cardKey="";
 function clockFig(id){
   var key=SIZE_OF[id]||"516";
   return '<span class="clockfig" aria-hidden="true"><canvas data-k="'+key+'"></canvas>'+
-         '<span class="hline" data-k="'+key+'"><b>'+key+' mm<br>'+inch(+key)+' in</b></span></span>';
+         '<span class="hline" data-k="'+key+'"><b><small>Housing</small>'+Math.round(HOUSING_MM[key])+' mm<br>'+inch(HOUSING_MM[key])+' in</b></span></span>'+
+         '<span class="hcap"><small>Housing</small>'+Math.round(HOUSING_MM[key])+' mm<br>'+inch(HOUSING_MM[key])+' in</span>';
 }
 function paintCards(cols){
   var ck=cols.join(); if(ck===cardKey) return; cardKey=ck;
@@ -832,7 +840,9 @@ function paintCards(cols){
       /* crop to the clock's own rows, keep the shared scale */
       cv.style.height=(d.h*sc).toFixed(1)+"px"; cv.style.width=(d.w*sc).toFixed(1)+"px";
       cv.style.marginTop=(-rw.top*sc).toFixed(1)+"px"; cv.style.marginBottom=(-(d.h-1-rw.bot)*sc).toFixed(1)+"px";
-      var hl=cv.parentNode.querySelector(".hline"); hl.style.height=((rw.bot-rw.top+1)*sc).toFixed(1)+"px";
+      /* the line spans just the housing: from the top of the clock down HOUSING_MM */
+      var pxmm=(rw.bot-rw.top+1)*sc/(+k), hm=HOUSING_MM[k]||+k*0.36;
+      var hl=cv.parentNode.querySelector(".hline"); hl.style.height=(hm*pxmm).toFixed(1)+"px"; hl.style.marginBottom=((+k-hm)*pxmm).toFixed(1)+"px";
     });
   });
 }
