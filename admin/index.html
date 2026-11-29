@@ -292,7 +292,7 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
           <div class="wide"><span class="f" style="display:block;font-size:12px;font-weight:600;color:var(--ink-2);margin:0 0 6px">Receipt</span>
             <div class="pics" id="bReceipts"></div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px">
-              <label class="btn upl">Attach receipt photo or PDF<input type="file" id="bFile" accept="image/*,application/pdf" multiple></label>
+              <label class="btn upl">Attach receipt photo or PDF<input type="file" id="bFile" accept="image/*,.heic,.heif,application/pdf" multiple></label>
               <span class="pending" id="bPending"></span>
             </div>
           </div>
@@ -426,10 +426,29 @@ async function api(path,opt){
   return j;
 }
 // photos are shrunk in the browser to a long side of 2000 px as JPEG, so phone pictures upload quickly
-async function shrink(file,max){
+// iPhone HEIC photos: Safari can read them, most other browsers can't, so they go through heic2any
+// (loaded only when needed). Either way what is stored is always a JPEG.
+const isHeic=f=>/^image\/hei[cf]/i.test(f.type||"")||/\.(heic|heif)$/i.test(f.name||"");
+let heicLib=null;
+function loadHeic(){
+  return heicLib||(heicLib=new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src="/admin/vendor/heic2any.min.js";
+    sc.onload=()=>res(window.heic2any); sc.onerror=()=>{ heicLib=null; rej(new Error("Couldn't load the HEIC converter")); }; document.head.appendChild(sc); }));
+}
+const readImg=f=>createImageBitmap(f,{imageOrientation:"from-image"}).catch(()=>new Promise((res,rej)=>{ const u=URL.createObjectURL(f), i=new Image();
+  i.onload=()=>{ URL.revokeObjectURL(u); res(i); }; i.onerror=()=>{ URL.revokeObjectURL(u); rej(new Error("Couldn't read "+(f.name||"that file")+" as a picture")); }; i.src=u; }));
+async function shrink(file,max,note){
   if(file.type==="application/pdf"){ if(file.size>4.5*1048576) throw new Error(file.name+" is over 4.5 MB"); return file; }
-  let img=await createImageBitmap(file,{imageOrientation:"from-image"}).catch(()=>null);
-  if(!img) img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=()=>rej(new Error("Couldn't read "+file.name+" as a picture")); i.src=URL.createObjectURL(file); });
+  let img=null;
+  if(!isHeic(file)) img=await readImg(file);
+  else {
+    img=await readImg(file).catch(()=>null);                       // Safari reads HEIC itself
+    if(!img){
+      if(note) note("Converting "+file.name+" from HEIC to JPEG…");
+      const h=await loadHeic();
+      let jpg; try{ jpg=await h({blob:file,toType:"image/jpeg",quality:.92}); }catch(e){ throw new Error("Couldn't convert "+file.name+" from HEIC"); }
+      img=await readImg(Array.isArray(jpg)?jpg[0]:jpg);
+    }
+  }
   const k=Math.min(1,(max||2000)/Math.max(img.width,img.height)), c=document.createElement("canvas");
   c.width=Math.round(img.width*k); c.height=Math.round(img.height*k);
   const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(img,0,0,c.width,c.height);
@@ -619,7 +638,7 @@ function renderOrder(){
 
     '<div class="card"><h2>The finished clock</h2><div class="pics" id="dPhotos"></div>'+
       '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px">'+
-      '<label class="btn upl">+ Add photos<input type="file" id="dPhotoIn" accept="image/*" multiple></label><span class="note" id="dPhotoMsg"></span></div>'+
+      '<label class="btn upl">+ Add photos<input type="file" id="dPhotoIn" accept="image/*,.heic,.heif" multiple></label><span class="note" id="dPhotoMsg"></span></div>'+
       '<p class="note" style="margin:8px 0 0">Saved straight away, with the order in your pipeline repo. Tap a photo for full size.</p></div>'+
 
     '<div class="card"><h2>Notes</h2><textarea id="dNotes" aria-label="Notes">'+esc(a.notes||"")+'</textarea></div>'+
@@ -646,7 +665,7 @@ function renderOrder(){
     const msg=$("dPhotoMsg"); let done=0;
     for(const f of files){
       msg.textContent="Uploading "+(done+1)+" of "+files.length+"…";
-      try{ const r=await sendFile("orders/"+encodeURIComponent(o.id)+"/photos",await shrink(f,2000)); (o.photos=o.photos||[]).push(r.name); done++; drawPhotos(); }
+      try{ const r=await sendFile("orders/"+encodeURIComponent(o.id)+"/photos",await shrink(f,2000,t=>msg.textContent=t)); (o.photos=o.photos||[]).push(r.name); done++; drawPhotos(); }
       catch(err){ msg.textContent="Not uploaded: "+err.message; return; }
     }
     msg.textContent=done===1?"Photo saved.":done+" photos saved."; syncHint(); renderOrders();
@@ -730,7 +749,7 @@ $("bSave").addEventListener("click",async()=>{
     let sent=0, fail="";
     for(const f of PENDING){
       $("bMsg").textContent="Attaching receipt "+(sent+1)+" of "+PENDING.length+"…";
-      try{ const u=await sendFile("purchases/"+encodeURIComponent(pid)+"/receipt",await shrink(f,2400)); BUYS=u.purchases||BUYS; sent++; }
+      try{ const u=await sendFile("purchases/"+encodeURIComponent(pid)+"/receipt",await shrink(f,2400,t=>$("bMsg").textContent=t)); BUYS=u.purchases||BUYS; sent++; }
       catch(err){ fail=err.message; break; }
     }
     EDIT=null; bYear=p.date.slice(0,4); bForm({date:p.date,category:p.category,vendor:was?"":p.vendor}); renderBuys(); renderDash();
