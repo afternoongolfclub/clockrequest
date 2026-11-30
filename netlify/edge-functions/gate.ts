@@ -106,7 +106,9 @@ const PUBLIC = new Set(['/favicon.svg', '/favicon-32.png', '/apple-touch-icon.pn
   '/icon-512.png', '/site.webmanifest', '/logo.svg', '/logo-light.svg', '/logo-mark.svg', '/logo.png', '/logo-light.png',
   // the assembly guide is open to anyone, so the QR card in the box works without the order code
   '/assembly', '/assembly.html', '/manifest_516.json', '/manifest_440.json', '/manifest_363.json',
-  '/meshes_516.b64.txt', '/meshes_440.b64.txt', '/meshes_363.b64.txt']);
+  '/meshes_516.b64.txt', '/meshes_440.b64.txt', '/meshes_363.b64.txt',
+  // the wholesale price sheet is shared with shops by link
+  '/wholesale', '/wholesale.html', '/wholesale_516.png', '/wholesale_440.png', '/wholesale_363.png']);
 
 const HTML = { 'content-type': 'text/html; charset=utf-8', 'x-robots-tag': 'noindex' };
 
