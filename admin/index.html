@@ -478,6 +478,8 @@ const size=o=>{ const k=String(o.order.size||"516").replace(/\D/g,""); return SI
 const club=o=>(o.order.customer&&o.order.customer.club)||o.order.club_name||"Untitled";
 const status=o=>(o.admin&&o.admin.status)||"new";
 const price=o=>(o.admin&&+o.admin.price)||0;
+const ship=o=>(o.admin&&+o.admin.ship)||0;          // shipping and handling, on top of the price
+const billed=o=>price(o)+ship(o);
 const paid=o=>((o.admin&&o.admin.payments)||[]).reduce((s,p)=>s+(+p.amount||0),0);
 const due=o=>(o.admin&&o.admin.promised)||(o.order.customer&&o.order.customer.needed_by)||"";
 const open=o=>!["delivered","cancelled"].includes(status(o));
@@ -503,10 +505,10 @@ function renderDash(){
   const inMonth=pays.filter(x=>String(x.p.date).startsWith(ym)).reduce((s,x)=>s+(+x.p.amount||0),0);
   const inYear=pays.filter(x=>String(x.p.date).startsWith(y)).reduce((s,x)=>s+(+x.p.amount||0),0);
   const committed=live.filter(o=>["approved","printing","ready","delivered"].includes(status(o))&&price(o)>0);
-  const owed=committed.reduce((s,o)=>s+Math.max(0,price(o)-paid(o)),0);
+  const owed=committed.reduce((s,o)=>s+Math.max(0,billed(o)-paid(o)),0);
   const quoted=ORDERS.filter(o=>status(o)==="quoted");
   const doneYear=ORDERS.filter(o=>status(o)==="delivered"&&received(o).startsWith(y));
-  const profit=doneYear.reduce((s,o)=>s+price(o)-cost(o),0);
+  const profit=doneYear.reduce((s,o)=>s+price(o)-cost(o),0);   // shipping and handling passes through, so profit is on the price
   const soon=ymd(new Date(Date.now()+14*864e5));
   const dueSoon=ORDERS.filter(o=>open(o)&&due(o)&&due(o)<=soon).sort((a,b)=>due(a).localeCompare(due(b)));
   const k=[
@@ -518,7 +520,7 @@ function renderDash(){
     [money0(spent(y)),"spent on purchases in "+y,""],
     [money0(inYear-spent(y)),"net in "+y+" (taken − spent)",inYear-spent(y)<0?"warn":""],
     [money0(profit),"profit on "+doneYear.length+" delivered this year",""],
-    [quoted.length+" · "+money0(quoted.reduce((s,o)=>s+price(o),0)),"quotes waiting on a yes",""],
+    [quoted.length+" · "+money0(quoted.reduce((s,o)=>s+billed(o),0)),"quotes waiting on a yes",""],
   ];
   $("kpis").innerHTML=k.map(x=>'<div class="kpi '+x[2]+'"><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>').join("");
   $("board").innerHTML=STATUSES.filter(s=>s[0]!=="cancelled").map(s=>'<div role="button" tabindex="0" data-s="'+s[0]+'"><b>'+
@@ -536,8 +538,8 @@ function renderDash(){
   $("barsNote").textContent=(pays.length||BUYS.length)?"From the payments on each order and the purchases you record.":"Nothing recorded yet: payments on orders and purchases show here.";
   const li=(o,right)=>'<li data-id="'+esc(o.id)+'"><span>'+esc(club(o))+' <span class="note">· '+esc(SIZEL[size(o)])+' × '+qty(o)+'</span></span><span class="num">'+right+'</span></li>';
   $("due").innerHTML=dueSoon.length?dueSoon.slice(0,8).map(o=>li(o,(due(o)<today()?'<b style="color:var(--warn)">overdue </b>':'')+esc(due(o)))).join(""):'<li class="note" style="cursor:default">Nothing due in the next two weeks.</li>';
-  const owedL=committed.filter(o=>price(o)-paid(o)>0.005);
-  $("owed").innerHTML=owedL.length?owedL.map(o=>li(o,money(price(o)-paid(o)))).join(""):'<li class="note" style="cursor:default">Nothing outstanding.</li>';
+  const owedL=committed.filter(o=>billed(o)-paid(o)>0.005);
+  $("owed").innerHTML=owedL.length?owedL.map(o=>li(o,money(billed(o)-paid(o)))).join(""):'<li class="note" style="cursor:default">Nothing outstanding.</li>';
   document.querySelectorAll("#due [data-id],#owed [data-id]").forEach(l=>l.addEventListener("click",()=>openOrder(l.dataset.id)));
   // filament
   const used={body:0,accent:0,dial:0,black:0,purge:0};
@@ -562,7 +564,7 @@ function renderOrders(){
   $("orders").innerHTML=rows.length?rows.map(o=>{
     const crest=o.files.includes("crest.png")?"crest.png":o.files.find(f=>f.startsWith("crest"));
     const th=crest?'<img alt="" loading="lazy"'+(crest==="crest.png"?'':' style="filter:none"')+' src="/api/admin/file/'+encodeURIComponent(o.id)+'/'+encodeURIComponent(crest)+'">':'<span>NO CREST</span>';
-    const p=price(o), bal=p-paid(o);
+    const p=billed(o), bal=p-paid(o);
     return '<button class="orow" type="button" data-id="'+esc(o.id)+'"><span class="thumb">'+th+'</span><span><h3>'+esc(club(o))+'</h3>'+
       '<span class="meta">'+esc(SIZEL[size(o)])+' × '+qty(o)+' · '+esc(o.order.club_name||"")+(due(o)?' · due '+esc(due(o)):'')+((o.photos||[]).length?' · '+o.photos.length+' photo'+(o.photos.length>1?'s':''):'')+'</span></span>'+
       '<span class="r"><span class="pill '+status(o)+'">'+SLABEL[status(o)]+'</span><span class="num note">'+(p?money(p)+(bal>0.005&&status(o)!=="cancelled"?' · '+money(bal)+' owed':' · paid'):'no quote')+'</span></span></button>';
@@ -595,7 +597,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("sheet").hidden
 
 function renderOrder(){
   const o=CUR.o, a=CUR.admin, od=o.order, cu=od.customer||{}, fl=od.filaments||{};
-  const q=qty(o), c=costPer(size(o)), cst=c.total*q, p=+a.price||0, pd=(a.payments||[]).reduce((s,x)=>s+(+x.amount||0),0);
+  const q=qty(o), c=costPer(size(o)), cst=c.total*q, pr=+a.price||0, sh=+a.ship||0, p=pr+sh, pd=(a.payments||[]).reduce((s,x)=>s+(+x.amount||0),0);
   $("dTitle").textContent=club(o);
   $("dPill").innerHTML='<span class="pill '+esc(a.status||"new")+'">'+SLABEL[a.status||"new"]+'</span>';
   const swatch=t=>{ const m=/#[0-9A-Fa-f]{6}/.exec(t||""); return (m?'<span class="sw" style="background:'+m[0]+'"></span>':'')+esc(String(t||"").replace(/#[0-9A-Fa-f]{6}/,"").trim()||"–"); };
@@ -608,11 +610,12 @@ function renderOrder(){
     (["ready","delivered"].includes(a.status)&&!(o.photos||[]).length?'<p class="note" id="dNoPhoto" style="margin:8px 0 0;color:var(--warn)">No photo of the finished clock yet: add one below.</p>':'')+'</div>'+
 
     '<div class="card"><h2>Quote and payments</h2><div class="two">'+
-      '<div><label class="f" for="dPrice">Quoted price, whole order ($)</label><input id="dPrice" type="number" min="0" step="0.01" inputmode="decimal" value="'+(p||"")+'" placeholder="'+(c.price?(c.price*q).toFixed(2):"")+'"></div>'+
+      '<div><label class="f" for="dPrice">Quoted price for the clocks ($)</label><input id="dPrice" type="number" min="0" step="0.01" inputmode="decimal" value="'+(pr||"")+'" placeholder="'+(c.price?(c.price*q).toFixed(2):"")+'"></div>'+
+      '<div><label class="f" for="dShip">Shipping and handling ($)</label><input id="dShip" type="number" min="0" step="0.01" inputmode="decimal" value="'+(sh||"")+'" placeholder="By quantity and destination"></div>'+
       '<div><label class="f" for="dPromised">Promised by</label><input id="dPromised" type="date" value="'+esc(a.promised||cu.needed_by||"")+'"></div></div>'+
-      '<div class="money"><div><b>'+(p?money(p):"–")+'</b><span>quoted</span></div><div><b>'+money(pd)+'</b><span>paid</span></div>'+
+      '<div class="money"><div><b>'+(p?money(p):"–")+'</b><span>'+(sh?"quoted, incl. "+money(sh)+" S&amp;H":"quoted")+'</span></div><div><b>'+money(pd)+'</b><span>paid</span></div>'+
       '<div><b style="color:'+(p-pd>0.005?"var(--warn)":"var(--ok)")+'">'+(p?money(Math.max(0,p-pd)):"–")+'</b><span>still owed</span></div>'+
-      '<div><b>'+(p?money(p-cst):"–")+'</b><span>profit · cost '+money(cst)+'</span></div></div>'+
+      '<div><b>'+(pr?money(pr-cst):"–")+'</b><span>profit · cost '+money(cst)+'</span></div></div>'+
       '<p class="note" style="margin:8px 0 0">Cost is '+money(c.total)+' per clock × '+q+' from Costing; at your '+COST.margin+'% margin the suggested price is '+(c.price?money(c.price*q):"–")+'.</p>'+
       (()=>{ const bl=BUYS.filter(b=>b.order===o.id); if(!bl.length) return "";
         return '<p class="note" style="margin:8px 0 0">Bought for this order: '+bl.map(b=>esc(b.item||b.vendor)+' '+money(+b.amount||0)).join(" · ")+
@@ -687,6 +690,7 @@ function renderOrder(){
   $("dAddPay").addEventListener("click",()=>{ (a.payments=a.payments||[]).push({date:today(),amount:0,method:"Card",note:a.payments.length?"":"Deposit"}); dirty(); drawPays(); });
   $("dSteps").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ a.status=b.dataset.s; dirty(); renderOrder(); }));
   $("dPrice").addEventListener("change",e=>{ a.price=+e.target.value||0; dirty(); renderOrder(); });
+  $("dShip").addEventListener("change",e=>{ a.ship=+e.target.value||0; dirty(); renderOrder(); });
   $("dPromised").addEventListener("change",e=>{ a.promised=e.target.value; dirty(); });
   $("dNotes").addEventListener("input",e=>{ a.notes=e.target.value; dirty(); });
   $("dCopy").addEventListener("click",()=>{ navigator.clipboard.writeText(CUR.brief).then(()=>$("dCopied").textContent="Copied.",()=>$("dCopied").textContent="Copy was blocked: open Show the brief and copy it."); });

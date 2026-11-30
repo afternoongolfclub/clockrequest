@@ -174,6 +174,7 @@ function cleanAdmin(b, prev) {
   return {
     status,
     price: num(b.price),
+    ship: num(b.ship),               // shipping and handling charged on top, set per order by quantity and destination
     promised: str(b.promised, 10),
     payments: (Array.isArray(b.payments) ? b.payments : []).slice(0, 50).map((p) => ({
       date: str(p.date, 10), amount: num(p.amount), method: str(p.method, 20), note: str(p.note, 200),
