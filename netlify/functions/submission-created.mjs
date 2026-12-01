@@ -18,6 +18,8 @@
  * Without it the function logs and does nothing, so the form and the email
  * keep working regardless.
  */
+import { readClub, clubFormKey, updateJSON } from '../lib/shop.mjs';
+
 
 const REPO = process.env.CLOCK_PIPELINE_REPO || 'afternoongolfclub/clock-pipeline';
 const MAX_CREST = 8 * 1024 * 1024;
@@ -121,10 +123,49 @@ export async function fileRequest(payload, token, fetchImpl = fetch) {
   // custom (non-standard) colors the customer picked: +$15 each per order, priced in the shop admin
   order.custom_colors = String(data.custom_colors || '').split(';').map((x) => x.trim()).filter(Boolean).slice(0, 4);
   order.received = payload.created_at || new Date().toISOString();
+  // ordered from a club's own page: link it to the club (only if the page proved it was signed in)
+  let portal = null;
+  const slug = String(data.club_portal || '').trim();
+  if (slug) {
+    try {
+      const c = await readClub(slug);
+      if (c && c.codeHash && String(data.club_key || '') === clubFormKey(c)) {
+        portal = c;
+        order.club_portal = slug;
+        const d = (c.designs || []).find((x) => x.id === String(data.design_id || ''));
+        if (d) {
+          order.design_id = d.id;
+          // the same lettering and colors as a saved design: a reorder (no new setup)
+          const sameDesign = d.size === order.size && d.club_name === (order.club_name || '') && (d.dial_text || '') === (order.dial_text || '') &&
+            (d.lower_line || '') === (order.lower_line || '') && JSON.stringify(d.filaments || {}) === JSON.stringify(order.filaments || {});
+          if (sameDesign && d.fromOrder) order.reorder_of = d.fromOrder;
+        }
+      }
+    } catch (e) { console.error(`club portal: ${e.message}`); }
+  }
   files.push([`${dir}/order.json`, Buffer.from(JSON.stringify(order, null, 1) + '\n')]);
   if (data.build_brief) files.push([`${dir}/brief.txt`, Buffer.from(String(data.build_brief))]);
 
   for (const [path, bytes] of files) await put(token, path, bytes, `Request ${id}: ${club}`);
+  // keep the club's page up to date: this order in its list, and the design saved if it's new
+  if (portal) {
+    try {
+      const same = (d) => d.size === order.size && d.club_name === (order.club_name || '') && (d.dial_text || '') === (order.dial_text || '') &&
+        (d.lower_line || '') === (order.lower_line || '') && JSON.stringify(d.filaments || {}) === JSON.stringify(order.filaments || {});
+      await updateJSON(`clubs/${portal.slug}.json`, (c) => {
+        const designs = c.designs || [];
+        const keep = designs.find((d) => d.id === order.design_id && same(d));
+        const added = keep ? [] : [{
+          id, name: `${order.club_name || c.name} · ${order.size === 'wall' ? 'wall clock' : order.size + ' mm'}`,
+          size: order.size, club_name: order.club_name || '', dial_text: order.dial_text || '', lower_line: order.lower_line || '',
+          filaments: order.filaments || {}, ams: order.ams || [],
+          crest: order.crest === 'crest.png' ? `${dir}/crest.png` : '', crestOriginal: order.crest && order.crest !== 'crest.png' ? `${dir}/${order.crest}` : (files.find(([p]) => /crest_original/.test(p)) || [''])[0],
+          fromOrder: id, createdAt: order.received,
+        }];
+        return { ...c, orders: [...(c.orders || []), id].slice(-500), designs: [...designs, ...added].slice(-60) };
+      }, `Club ${portal.slug}: order ${id}`);
+    } catch (e) { console.error(`club portal update: ${e.message}`); }
+  }
   // its order number; if this fails the shop admin numbers it the next time the order list loads
   let number = null;
   try {

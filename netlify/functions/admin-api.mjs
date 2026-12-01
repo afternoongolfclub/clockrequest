@@ -42,7 +42,7 @@
  *   GET  /api/admin/file/<id>/photos/<name>          a photo
  */
 import { randomBytes } from 'node:crypto';
-import { getSettings, cleanSettings, cleanLines, totals, SETTINGS_PATH } from '../lib/shop.mjs';
+import { getSettings, cleanSettings, cleanLines, totals, SETTINGS_PATH, SLUG, clubHash } from '../lib/shop.mjs';
 
 
 const REPO = process.env.CLOCK_PIPELINE_REPO || 'afternoongolfclub/clock-pipeline';
@@ -431,6 +431,22 @@ async function listOrders() {
   return out.sort((a, b) => String(b.order.received || b.id).localeCompare(String(a.order.received || a.id)));
 }
 
+// a club record for the admin: never the code hash, just whether a code is set
+function clubOut(c) {
+  const { codeHash, ...rest } = c;
+  return { ...rest, hasCode: !!codeHash };
+}
+// a saved design, copied from an order's lettering, colors and crest
+async function designFromOrder(id) {
+  const { data: o } = await readJSON(`requests/${id}/order.json`);
+  if (!o || !o.size) return null;
+  const crest = o.crest === 'crest.png' ? `requests/${id}/crest.png` : '';
+  const crestOriginal = o.crest && o.crest !== 'crest.png' ? `requests/${id}/${o.crest}` : '';
+  return { id, name: `${o.club_name || 'Design'} · ${o.size === 'wall' ? 'wall clock' : o.size + ' mm'}`, size: o.size,
+    club_name: o.club_name || '', dial_text: o.dial_text || '', lower_line: o.lower_line || '', filaments: o.filaments || {}, ams: o.ams || [],
+    crest, crestOriginal, fromOrder: id, createdAt: new Date().toISOString() };
+}
+
 export default async (req) => {
   if (!(await signedIn(req))) return json({ error: 'Not signed in' }, 401);
   if (!process.env.CLOCK_PIPELINE_TOKEN) return json({ error: 'CLOCK_PIPELINE_TOKEN is not set' }, 503);
@@ -574,6 +590,71 @@ export default async (req) => {
         const out = { prices, setupFee: Math.round(num(b.setupFee)) || 75, updatedAt: new Date().toISOString(), history };
         await writeJSON(path, out, 'Wholesale prices refreshed');
         return json({ ok: true, wholesale: out });
+      }
+    }
+    // ---- club pages (/club/<slug>): a club's saved designs, prices and code ----
+    if (parts[0] === 'clubs' && parts.length === 1 && req.method === 'GET') {
+      const files = (await tree()).filter((t) => /^clubs\/[a-z0-9-]+\.json$/.test(t.path));
+      const clubs = [];
+      for (const f of files) { const { data } = await readJSON(f.path); if (data) clubs.push(clubOut(data)); }
+      clubs.sort((a, b) => a.name.localeCompare(b.name));
+      return json({ clubs });
+    }
+    if (parts[0] === 'clubs' && parts.length === 1 && req.method === 'POST') {
+      const b = await req.json();
+      const name = str(b.name, 80);
+      const slug = String(b.slug || name).toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+      if (!name || !SLUG.test(slug)) return json({ error: 'Give the club a name' }, 400);
+      if ((await readJSON(`clubs/${slug}.json`)).data) return json({ error: `There is already a club page at /club/${slug}` }, 409);
+      const club = { slug, name, active: true, contact: '', email: '', phone: '', welcome: '', codeHash: '', codeSetAt: '', prices: {}, setupWaived: false,
+        designs: [], orders: [], notes: '', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+      for (const id of (Array.isArray(b.fromOrders) ? b.fromOrders : []).slice(0, 20)) if (ID.test(id)) {
+        const d = await designFromOrder(id); if (d) { club.designs.push(d); club.orders.push(id); }
+        if (d && !club.contact) { const { data: o } = await readJSON(`requests/${id}/order.json`); const c = (o && o.customer) || {}; Object.assign(club, { contact: c.contact || '', email: c.email || '', phone: c.phone || '' }); }
+      }
+      await writeJSON(`clubs/${slug}.json`, club, `Club page ${slug}`);
+      return json({ ok: true, club: clubOut(club) });
+    }
+    if (parts[0] === 'clubs' && SLUG.test(parts[1] || '')) {
+      const path = `clubs/${parts[1]}.json`;
+      if (parts.length === 2 && req.method === 'GET') {
+        const { data } = await readJSON(path); if (!data) return json({ error: 'No such club' }, 404);
+        return json({ club: clubOut(data) });
+      }
+      if (parts.length === 2 && req.method === 'PUT') {
+        const b = await req.json();
+        const next = await updateJSON(path, (c) => {
+          if (!c) throw Object.assign(new Error('No such club'), { status: 404 });
+          const prices = {};
+          for (const k of SIZES) { const p = b.prices && b.prices[k]; if (p && num(p.ws) > 0) prices[k] = { ws: Math.round(num(p.ws)), rt: Math.round(num(p.rt)) || 0 }; }
+          const designs = (Array.isArray(b.designs) ? b.designs : c.designs || []).map((d) => {
+            const was = (c.designs || []).find((x) => x.id === d.id); if (!was) return null;
+            return { ...was, name: str(d.name, 80) || was.name };
+          }).filter(Boolean);
+          const out = { ...c, name: str(b.name, 80) || c.name, active: b.active !== false, contact: str(b.contact, 80), email: str(b.email, 120), phone: str(b.phone, 40),
+            welcome: str(b.welcome, 400), notes: str(b.notes, 2000), prices, setupWaived: !!b.setupWaived, designs, updatedAt: new Date().toISOString() };
+          // a new code, typed by the shop; only its hash is kept. Changing it signs everyone out.
+          if (b.code !== undefined && b.code !== null && String(b.code).trim()) {
+            const code = String(b.code).trim();
+            if (code.length < 4 || code.length > 40) throw Object.assign(new Error('Make the code 4 to 40 characters'), { status: 400 });
+            out.codeHash = clubHash(c.slug, code); out.codeSetAt = new Date().toISOString();
+          }
+          return out;
+        }, `Club page ${parts[1]}`).catch((e) => { if (e.status) return e; throw e; });
+        if (next instanceof Error) return json({ error: next.message }, next.status);
+        return json({ ok: true, club: clubOut(next) });
+      }
+      if (parts.length === 3 && parts[2] === 'designs' && req.method === 'POST') {
+        const b = await req.json();
+        if (!ID.test(b.fromOrder || '')) return json({ error: 'Pick an order' }, 400);
+        const d = await designFromOrder(b.fromOrder);
+        if (!d) return json({ error: 'That order has no design to save' }, 404);
+        const next = await updateJSON(path, (c) => {
+          if (!c) throw new Error('No such club');
+          if ((c.designs || []).some((x) => x.fromOrder === b.fromOrder)) return c;
+          return { ...c, designs: [...(c.designs || []), d], orders: [...new Set([...(c.orders || []), b.fromOrder])], updatedAt: new Date().toISOString() };
+        }, `Club page ${parts[1]}: design from ${b.fromOrder}`);
+        return json({ ok: true, club: clubOut(next) });
       }
     }
     if (parts[0] === 'sheets' && parts.length === 1) {

@@ -33,3 +33,15 @@
   [headers.values]
     Cache-Control = "no-store"
     X-Robots-Tag = "noindex, nofollow"
+
+# a club's own order page: /club/<slug>, drawn by club.html (the club signs in with its code)
+[[redirects]]
+  from = "/club/*"
+  to = "/club.html"
+  status = 200
+
+[[headers]]
+  for = "/club.html"
+  [headers.values]
+    Cache-Control = "no-store"
+    X-Robots-Tag = "noindex, nofollow"

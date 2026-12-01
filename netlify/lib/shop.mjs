@@ -2,6 +2,8 @@
  * Shared by the admin API and the public quote/invoice and status functions:
  * GitHub access to the private pipeline repo, shop settings, and quote/invoice arithmetic.
  */
+import { createHash } from 'node:crypto';
+
 export const REPO = process.env.CLOCK_PIPELINE_REPO || 'afternoongolfclub/clock-pipeline';
 export const BRANCH = 'main';
 export const SETTINGS_PATH = 'config/settings.json';
@@ -94,4 +96,34 @@ export function cleanLines(lines) {
 export function totals(lines, ship) {
   const subtotal = num(lines.reduce((s, l) => s + l.amount, 0));
   return { subtotal, ship: num(ship), total: num(subtotal + num(ship)) };
+}
+
+// --- club portals --------------------------------------------------------------------------------
+// clubs/<slug>.json: a club's own order page at /club/<slug>, opened with the club's code.
+// The code is stored only as a hash; the browser keeps the same hash in an HttpOnly cookie.
+export const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+const CLUB_SALT = '::clubclocks-club';
+export const clubHash = (slug, code) => createHash('sha256').update(`${slug}:${String(code).trim()}${CLUB_SALT}`).digest('hex');
+export const clubCookie = (slug) => `ccclub_${slug.replace(/-/g, '_')}`;
+// proves a portal order really came from a signed-in club page (checked when the request is filed)
+export const clubFormKey = (club) => createHash('sha256').update(`${club.codeHash}:form${CLUB_SALT}`).digest('hex').slice(0, 32);
+export async function readClub(slug) {
+  if (!SLUG.test(slug || '')) return null;
+  return (await readJSON(`clubs/${slug}.json`)).data;
+}
+export function hasClubCookie(req, club) {
+  const want = `${clubCookie(club.slug)}=${club.codeHash}`;
+  return !!club.codeHash && (req.headers.get('cookie') || '').split(/;\s*/).includes(want);
+}
+// the club's prices: its own where set, otherwise the published wholesale list
+export async function clubPrices(club) {
+  const { data: w } = await readJSON('config/wholesale_prices.json');
+  const out = {};
+  for (const k of ['516', '440', '363', 'wall']) {
+    const own = club.prices && club.prices[k];
+    const pub = w && w.prices && w.prices[k];
+    const ws = own && +own.ws > 0 ? Math.round(+own.ws) : pub ? pub.ws : 0;
+    if (ws > 0 && !(club.sizes && club.sizes[k] === false)) out[k] = { ws, rt: own && +own.rt > 0 ? Math.round(+own.rt) : (pub && pub.rt && !(own && +own.ws > 0) ? pub.rt : ws * 2) };
+  }
+  return { prices: out, setupFee: Math.round(+(w && w.setupFee) || 75), customFee: 15 };
 }

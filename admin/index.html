@@ -270,6 +270,7 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
     <button role="tab" id="t-dash" aria-selected="true" data-v="dash">Dashboard</button>
     <button role="tab" id="t-orders" aria-selected="false" data-v="orders">Orders</button>
     <button role="tab" id="t-buy" aria-selected="false" data-v="buy">Purchases</button>
+    <button role="tab" id="t-clubs" aria-selected="false" data-v="clubs">Clubs</button>
     <button role="tab" id="t-cost" aria-selected="false" data-v="cost">Costing</button>
     <button role="tab" id="t-set" aria-selected="false" data-v="set">Settings</button>
   </nav>
@@ -404,6 +405,51 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
     <div style="display:flex;gap:10px;align-items:center;margin-top:14px">
       <button class="btn primary" id="costSave" type="button">Save costing</button>
       <span class="note" id="costMsg"></span>
+    </div>
+  </section>
+
+  <section id="v-clubs" role="tabpanel" aria-labelledby="t-clubs" hidden>
+    <div class="grid2" style="align-items:start">
+      <div class="card">
+        <h2>Club pages</h2>
+        <p class="note" style="margin:-4px 0 10px">Each club gets its own order page at clocks.afternoongolfclub.com/club/&lt;name&gt;, opened with a code you set. It keeps their crests, lettering and colors so they can reorder in a tap, and shows their wholesale prices.</p>
+        <ul class="list" id="clubList"></ul>
+        <div style="border-top:1px solid var(--rule-soft);margin-top:10px;padding-top:12px">
+          <label class="f" for="cNewName">New club page</label>
+          <input id="cNewName" maxlength="80" placeholder="Club name, e.g. Huntsville Country Club">
+          <label class="f" for="cNewFrom" style="margin-top:8px">Start with designs from their orders (optional)</label>
+          <select id="cNewFrom" multiple size="4" style="width:100%"></select>
+          <p class="note" style="margin:4px 0 8px">Hold Ctrl or ⌘ to pick more than one.</p>
+          <button class="btn primary" id="cNewBtn" type="button">Make the club page</button> <span class="note" id="cNewMsg"></span>
+        </div>
+      </div>
+      <div class="card" id="clubEd" hidden>
+        <h2 id="ceTitle">Club</h2>
+        <p class="note" style="margin:-4px 0 10px"><a id="ceLink" target="_blank" rel="noopener"></a></p>
+        <div class="bform">
+          <div class="wide"><label class="f" for="ceName">Club name</label><input id="ceName" maxlength="80"></div>
+          <div><label class="f" for="ceContact">Contact</label><input id="ceContact" maxlength="80"></div>
+          <div><label class="f" for="cePhone">Phone</label><input id="cePhone" maxlength="40"></div>
+          <div class="wide"><label class="f" for="ceEmail">Email</label><input id="ceEmail" type="email" maxlength="120"></div>
+          <div class="wide"><label class="f" for="ceWelcome">Welcome line on their page (optional)</label><input id="ceWelcome" maxlength="400"></div>
+          <div class="wide"><label class="f" for="ceCode">Access code <span class="note" id="ceCodeState"></span></label>
+            <input id="ceCode" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Type a new code to set or change it"></div>
+        </div>
+        <h2 style="margin-top:16px">Their prices</h2>
+        <p class="note" style="margin:-4px 0 8px">Leave blank to use your published wholesale list.</p>
+        <div class="bform" id="cePrices"></div>
+        <label class="chk" style="margin-top:8px"><input type="checkbox" id="ceWaive"> Waive the setup fee on their new designs</label>
+        <label class="chk"><input type="checkbox" id="ceActive"> Page is on</label>
+        <h2 style="margin-top:16px">Saved designs</h2>
+        <ul class="list" id="ceDesigns"></ul>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><select id="ceAddFrom" style="flex:1;min-width:180px"></select><button class="btn" id="ceAdd" type="button">Save design from order</button></div>
+        <div><label class="f" for="ceNotes" style="margin-top:12px">Notes (only you see these)</label><textarea id="ceNotes" rows="2" maxlength="2000"></textarea></div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap">
+          <button class="btn primary" id="ceSave" type="button">Save club</button>
+          <span id="ceShare"></span>
+          <span class="note" id="ceMsg"></span>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -577,15 +623,19 @@ const isReorder=o=>!!(o.order&&o.order.reorder_of);
 // price lists: wholesale is the Costing price rounded to the nearest $5 (what /wholesale shows); retail is double
 let WHOLESALE=null;    // the published price list (config/wholesale_prices.json); null until first refresh
 const costingList=sz=>{ const c=costPer(sz); return c.price==null?0:Math.round(c.price/5)*5; };   // Costing price rounded to $5
-const listPrice=(sz,mode)=>{ const p=WHOLESALE&&WHOLESALE.prices&&WHOLESALE.prices[sz];
+let CLUBS=[];          // club pages (Clubs tab); a club can have its own prices
+const clubOf=o=>o&&o.order&&o.order.club_portal?CLUBS.find(c=>c.slug===o.order.club_portal)||null:null;
+const listPrice=(sz,mode,o)=>{ const cp=clubOf(o), own=cp&&cp.prices&&cp.prices[sz];
+  if(own&&+own.ws>0) return mode==="retail"?(+own.rt||own.ws*2):+own.ws;
+  const p=WHOLESALE&&WHOLESALE.prices&&WHOLESALE.prices[sz];
   if(p) return mode==="retail"?p.rt:p.ws; const w=costingList(sz); return mode==="retail"?w*2:w; };
 const defaultPricing=(o,a)=>isSpec(o)?"none":((a&&+a.price>0)?"custom":"wholesale");
 // custom (non-standard) colors the customer picked on the order site: +$15 each, per order
 const CUSTOM_FEE=15;
 const customColors=o=>Array.isArray(o.order&&o.order.custom_colors)?o.order.custom_colors:[];
 const autoPrice=(o,a)=>{ const m=a.pricing||defaultPricing(o,a); if(m!=="wholesale"&&m!=="retail") return +a.price||0;
-  const setup=a.setup!==undefined?a.setup:!(isReorder(o)||isSpec(o));
-  return listPrice(size(o),m)*qty(o)+(setup?SETUP_FEE:0)+customColors(o).length*CUSTOM_FEE; };
+  const setup=a.setup!==undefined?a.setup:!(isReorder(o)||isSpec(o)||(clubOf(o)&&clubOf(o).setupWaived));
+  return listPrice(size(o),m,o)*qty(o)+(setup?SETUP_FEE:0)+customColors(o).length*CUSTOM_FEE; };
 // a saved quote wins; otherwise an order is priced from the wholesale list by default (spec orders have no customer price)
 const price=o=>{ const a=o.admin||{}; if(+a.price>0) return +a.price; if(isSpec(o)) return 0; return autoPrice(o,a); };
 const ship=o=>(o.admin&&+o.admin.ship)||0;          // shipping and handling, on top of the price
@@ -599,8 +649,8 @@ const received=o=>String(o.order.received||"").slice(0,10)||o.id.slice(0,4)+"-"+
 async function load(){
   showErr(null);
   try{
-    const [o,c,b,w,st]=await Promise.all([api("orders"),api("costing"),api("purchases"),api("wholesale").catch(()=>({})),api("settings").catch(()=>({}))]);
-    ORDERS=o.orders||[]; BUYS=b.purchases||[]; mergeCost(c.costing); WHOLESALE=w.wholesale||null;
+    const [o,c,b,w,st,cl]=await Promise.all([api("orders"),api("costing"),api("purchases"),api("wholesale").catch(()=>({})),api("settings").catch(()=>({})),api("clubs").catch(()=>({}))]);
+    CLUBS=cl.clubs||[]; ORDERS=o.orders||[]; BUYS=b.purchases||[]; mergeCost(c.costing); WHOLESALE=w.wholesale||null;
     if(st.settings){ SETTINGS=st.settings; fillSettings(); }
     renderAll();
   }catch(e){ showErr(e); $("orders").innerHTML='<div class="empty">Orders could not be loaded.</div>'; }
@@ -697,7 +747,7 @@ async function openOrder(id){
   CUR={id, o, admin:JSON.parse(JSON.stringify(o.admin||{status:"new",price:0,payments:[],notes:"",promised:""})), brief:"", loadedAt:(o.admin&&o.admin.updatedAt)||""};
   // pricing defaults to the wholesale list; a quote saved before price lists existed stays as typed
   if(!CUR.admin.pricing) CUR.admin.pricing=defaultPricing(o,CUR.admin);
-  if(CUR.admin.setup===undefined) CUR.admin.setup=!(isReorder(o)||isSpec(o));
+  if(CUR.admin.setup===undefined) CUR.admin.setup=!(isReorder(o)||isSpec(o)||(clubOf(o)&&clubOf(o).setupWaived));
   const was=+CUR.admin.price||0;
   if(CUR.admin.pricing==="wholesale"||CUR.admin.pricing==="retail") CUR.admin.price=autoPrice(o,CUR.admin);
   const repriced=was>0&&Math.abs(was-CUR.admin.price)>0.005;
@@ -723,7 +773,8 @@ function renderOrder(){
   const q=qty(o), c=costPer(size(o)), cst=c.total*q, pr=+a.price||0, sh=+a.ship||0, p=pr+sh, pd=(a.payments||[]).reduce((s,x)=>s+(+x.amount||0),0);
   $("dTitle").textContent=club(o);
   $("dPill").innerHTML=(onum(o)?'<span class="pill onum">'+esc(onum(o))+'</span> ':'')+'<span class="pill '+esc(a.status||"new")+'">'+SLABEL[a.status||"new"]+'</span>'+
-    (isSpec(o)?' <span class="pill spec">Spec</span>':isReorder(o)?' <span class="pill reorder">Reorder</span>':'');
+    (isSpec(o)?' <span class="pill spec">Spec</span>':isReorder(o)?' <span class="pill reorder">Reorder</span>':'')+
+    (clubOf(o)?' <span class="pill reorder">Club page: '+esc(clubOf(o).name)+'</span>':'');
   const swatch=t=>{ const m=/#[0-9A-Fa-f]{6}/.exec(t||""); return (m?'<span class="sw" style="background:'+m[0]+'"></span>':'')+esc(String(t||"").replace(/#[0-9A-Fa-f]{6}/,"").trim()||"–"); };
   const ams=od.ams||[];
   const fileUrl=n=>"/api/admin/file/"+encodeURIComponent(o.id)+"/"+encodeURIComponent(n);
@@ -735,13 +786,13 @@ function renderOrder(){
 
     '<div class="card"><h2>Quote and payments</h2>'+
       '<div class="seg2" id="dPricing" role="group" aria-label="Price list">'+
-        [["wholesale","Wholesale "+money0(listPrice(size(o),"wholesale"))],["retail","Retail "+money0(listPrice(size(o),"retail"))],["custom","Custom"]]
+        [["wholesale","Wholesale "+money0(listPrice(size(o),"wholesale",o))],["retail","Retail "+money0(listPrice(size(o),"retail",o))],["custom","Custom"]]
           .concat(isSpec(o)?[["none","No price"]]:[]).map(x=>'<button type="button" data-m="'+x[0]+'" aria-pressed="'+(a.pricing===x[0])+'">'+x[1]+'</button>').join("")+'</div>'+
       ((a.pricing==="wholesale"||a.pricing==="retail")?'<label class="chk"><input type="checkbox" id="dSetup"'+(a.setup?' checked':'')+'> First-run setup fee ('+money0(SETUP_FEE)+')'+(isReorder(o)?' · this is a reorder of the same design':'')+'</label>'+
-        '<p class="note" style="margin:2px 0 8px">'+money0(listPrice(size(o),a.pricing))+' per clock × '+q+(a.setup?' + '+money0(SETUP_FEE)+' setup':'')+(customColors(o).length?' + '+customColors(o).length+' custom color'+(customColors(o).length>1?'s':'')+' × '+money0(CUSTOM_FEE):'')+' = '+money(pr)+'</p>':
+        '<p class="note" style="margin:2px 0 8px">'+money0(listPrice(size(o),a.pricing,o))+' per clock × '+q+(a.setup?' + '+money0(SETUP_FEE)+' setup':'')+(customColors(o).length?' + '+customColors(o).length+' custom color'+(customColors(o).length>1?'s':'')+' × '+money0(CUSTOM_FEE):'')+' = '+money(pr)+'</p>':
         a.pricing==="none"?'<p class="note" style="margin:8px 0">Spec order: built for stock, so there is no customer price yet. Pick a price list when it sells.</p>':'<div style="height:10px"></div>')+
       '<div class="two">'+
-      '<div><label class="f" for="dPrice">Quoted price for the clocks ($)</label><input id="dPrice" type="number" min="0" step="0.01" inputmode="decimal" value="'+(pr||"")+'"'+(a.pricing==="custom"?'':' readonly')+' placeholder="'+(listPrice(size(o),"wholesale")?(listPrice(size(o),"wholesale")*q).toFixed(2):"")+'"></div>'+
+      '<div><label class="f" for="dPrice">Quoted price for the clocks ($)</label><input id="dPrice" type="number" min="0" step="0.01" inputmode="decimal" value="'+(pr||"")+'"'+(a.pricing==="custom"?'':' readonly')+' placeholder="'+(listPrice(size(o),"wholesale",o)?(listPrice(size(o),"wholesale",o)*q).toFixed(2):"")+'"></div>'+
       '<div><label class="f" for="dShip">Shipping and handling ($)</label><input id="dShip" type="number" min="0" step="0.01" inputmode="decimal" value="'+(sh||"")+'" placeholder="By quantity and destination"></div>'+
       '<div><label class="f" for="dPromised">Promised by</label><input id="dPromised" type="date" value="'+esc(a.promised||cu.needed_by||"")+'"></div></div>'+
       '<div class="money"><div><b>'+(p?money(p):"–")+'</b><span>'+(sh?"quoted, incl. "+money(sh)+" S&amp;H":"quoted")+'</span></div><div><b>'+money(pd)+'</b><span>paid</span></div>'+
@@ -1239,9 +1290,83 @@ $("costSave").addEventListener("click",async()=>{
   $("costSave").disabled=false;
 });
 
+/* ---------- club pages ---------- */
+let CLUB=null, NEWCODE="";
+const clubUrl=c=>"https://"+((SETTINGS.business&&SETTINGS.business.site)||"clocks.afternoongolfclub.com").replace(/^https?:\/\//,"").replace(/\/$/,"")+"/club/"+c.slug;
+const orderOpts=()=>ORDERS.filter(o=>!isSpec(o)&&o.order&&o.order.size).map(o=>'<option value="'+esc(o.id)+'">'+esc((onum(o)?onum(o)+" · ":"")+club(o)+" · "+(o.order.club_name||"")+" · "+SIZEL[size(o)])+'</option>').join("");
+function renderClubs(){
+  $("clubList").innerHTML=CLUBS.length?CLUBS.map(c=>'<li data-slug="'+esc(c.slug)+'"><span><b>'+esc(c.name)+'</b><br><span class="note">/club/'+esc(c.slug)+' · '+
+    (c.designs||[]).length+' design'+((c.designs||[]).length===1?'':'s')+' · '+(c.orders||[]).length+' order'+((c.orders||[]).length===1?'':'s')+'</span></span>'+
+    '<span>'+(c.active===false?'<span class="pill cancelled">Off</span>':c.hasCode?'<span class="pill delivered">Live</span>':'<span class="pill new">Needs a code</span>')+'</span></li>').join(""):'<li class="empty" style="cursor:default">No club pages yet.</li>';
+  $("clubList").querySelectorAll("li[data-slug]").forEach(li=>li.addEventListener("click",()=>openClub(li.dataset.slug)));
+  $("cNewFrom").innerHTML=orderOpts(); $("ceAddFrom").innerHTML='<option value="">Pick an order…</option>'+orderOpts();
+  if(CLUB){ const fresh=CLUBS.find(c=>c.slug===CLUB.slug); if(fresh) fillClub(fresh); }
+}
+function openClub(slug){ NEWCODE=""; const c=CLUBS.find(x=>x.slug===slug); if(c){ fillClub(c); $("clubEd").scrollIntoView({behavior:"smooth",block:"start"}); } }
+function fillClub(c){
+  CLUB=JSON.parse(JSON.stringify(c)); $("clubEd").hidden=false; $("ceMsg").textContent="";
+  $("ceTitle").textContent=c.name; $("ceLink").href=clubUrl(c); $("ceLink").textContent=clubUrl(c).replace(/^https:\/\//,"");
+  $("ceName").value=c.name||""; $("ceContact").value=c.contact||""; $("cePhone").value=c.phone||""; $("ceEmail").value=c.email||"";
+  $("ceWelcome").value=c.welcome||""; $("ceNotes").value=c.notes||""; $("ceCode").value="";
+  $("ceCodeState").textContent=c.hasCode?"· set "+String(c.codeSetAt||"").slice(0,10)+" (type a new one to change it; everyone signed in is signed out)":"· not set yet: the page stays closed until you set one";
+  $("ceWaive").checked=!!c.setupWaived; $("ceActive").checked=c.active!==false;
+  $("cePrices").innerHTML=["516","440","363","wall"].map(k=>{ const own=(c.prices||{})[k]||{}, pub=listPrice(k,"wholesale");
+    return '<div><label class="f" for="cep_'+k+'">'+esc(SIZEL[k])+'</label><input id="cep_'+k+'" type="number" min="0" step="1" inputmode="numeric" value="'+(own.ws||"")+'" placeholder="'+(pub?"$"+pub+" (list)":"")+'"></div>'; }).join("");
+  drawDesigns(); drawShare();
+}
+function drawDesigns(){
+  const ds=CLUB.designs||[];
+  $("ceDesigns").innerHTML=ds.length?ds.map((d,i)=>'<li style="cursor:default;align-items:center"><span style="flex:1;min-width:0"><input data-i="'+i+'" class="dName" value="'+esc(d.name)+'" maxlength="80" style="width:100%"><span class="note">'+
+    esc(SIZEL[d.size]||d.size)+' · '+esc(d.club_name||"")+(d.lower_line?' / '+esc(d.lower_line):'')+(d.fromOrder?' · from '+esc((ORDERS.find(o=>o.id===d.fromOrder)&&onum(ORDERS.find(o=>o.id===d.fromOrder)))||d.fromOrder):'')+'</span></span>'+
+    '<button class="btn" type="button" data-rm="'+i+'">Remove</button></li>').join(""):'<li class="empty" style="cursor:default;padding:12px">No saved designs yet. They\'re added when the club orders, or save one from an order below.</li>';
+  $("ceDesigns").querySelectorAll(".dName").forEach(el=>el.addEventListener("input",()=>{ CLUB.designs[+el.dataset.i].name=el.value; }));
+  $("ceDesigns").querySelectorAll("[data-rm]").forEach(b=>b.addEventListener("click",()=>{ CLUB.designs.splice(+b.dataset.rm,1); drawDesigns(); $("ceMsg").textContent="Removed. Save to keep the change."; }));
+}
+function drawShare(){
+  const c=CLUB, b=SETTINGS.business||{}, hi=firstName(c.contact)?"Hi "+firstName(c.contact)+", ":"Hi, ";
+  const text=hi+"here's your "+c.name+" order page for Club Clocks: "+clubUrl(c)+" . Your crest and designs are saved there, so you can reorder anytime, and your wholesale pricing is on the page."+
+    (NEWCODE?" Your code is "+NEWCODE+".":" Use the code I gave you to open it.")+" "+(b.owner||"");
+  const ios=/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent);
+  $("ceShare").innerHTML=c.hasCode&&c.active!==false?'<a class="btn" href="sms:'+esc(c.phone||"")+(ios?'&':'?')+'body='+encodeURIComponent(text)+'">Text</a> '+
+    '<a class="btn" href="mailto:'+esc(c.email||"")+'?subject='+encodeURIComponent(c.name+" · your Club Clocks order page")+'&body='+encodeURIComponent(text)+'">Email</a> '+
+    '<button class="btn" type="button" id="ceCopy">Copy link</button>':'';
+  const cp=$("ceCopy"); if(cp) cp.addEventListener("click",()=>{ navigator.clipboard.writeText(clubUrl(c)).then(()=>{ $("ceMsg").textContent="Link copied."; }); });
+}
+$("ceSave").addEventListener("click",async()=>{
+  const code=$("ceCode").value.trim(), prices={};
+  ["516","440","363","wall"].forEach(k=>{ const v=+$("cep_"+k).value; if(v>0) prices[k]={ws:Math.round(v),rt:Math.round(v)*2}; });
+  $("ceSave").disabled=true; $("ceMsg").textContent="Saving…";
+  try{
+    const r=await api("clubs/"+CLUB.slug,{method:"PUT",body:JSON.stringify({name:$("ceName").value.trim(),contact:$("ceContact").value.trim(),phone:$("cePhone").value.trim(),
+      email:$("ceEmail").value.trim(),welcome:$("ceWelcome").value.trim(),notes:$("ceNotes").value,code:code||null,prices,setupWaived:$("ceWaive").checked,
+      active:$("ceActive").checked,designs:(CLUB.designs||[]).map(d=>({id:d.id,name:d.name}))})});
+    if(code) NEWCODE=code;
+    CLUBS=CLUBS.map(c=>c.slug===r.club.slug?r.club:c); fillClub(r.club); renderClubs();
+    $("ceMsg").textContent=code?"Saved. The new code works now; send it with the link.":"Saved.";
+  }catch(e){ $("ceMsg").textContent="Not saved: "+e.message; }
+  $("ceSave").disabled=false;
+});
+$("ceAdd").addEventListener("click",async()=>{
+  const id=$("ceAddFrom").value; if(!id) return;
+  $("ceMsg").textContent="Saving the design…";
+  try{ const r=await api("clubs/"+CLUB.slug+"/designs",{method:"POST",body:JSON.stringify({fromOrder:id})});
+    CLUBS=CLUBS.map(c=>c.slug===r.club.slug?r.club:c); fillClub(r.club); renderClubs(); $("ceMsg").textContent="Design saved."; }
+  catch(e){ $("ceMsg").textContent="Not saved: "+e.message; }
+});
+$("cNewBtn").addEventListener("click",async()=>{
+  const name=$("cNewName").value.trim(); if(!name){ $("cNewName").focus(); return; }
+  $("cNewBtn").disabled=true; $("cNewMsg").textContent="Making it…";
+  try{ const r=await api("clubs",{method:"POST",body:JSON.stringify({name,fromOrders:[...$("cNewFrom").selectedOptions].map(o=>o.value)})});
+    CLUBS=CLUBS.concat([r.club]).sort((a,b)=>a.name.localeCompare(b.name)); $("cNewName").value=""; $("cNewMsg").textContent="";
+    renderClubs(); openClub(r.club.slug); $("ceMsg").textContent="Made. Set an access code, then send them the link."; $("ceCode").focus(); }
+  catch(e){ $("cNewMsg").textContent=e.message; }
+  $("cNewBtn").disabled=false;
+});
+
 /* ---------- tabs ---------- */
 function show(v){
-  ["dash","orders","buy","cost","set"].forEach(x=>{ $("v-"+x).hidden=x!==v; $("t-"+x).setAttribute("aria-selected",x===v); });
+  if(v==="clubs") renderClubs();
+  ["dash","orders","buy","clubs","cost","set"].forEach(x=>{ $("v-"+x).hidden=x!==v; $("t-"+x).setAttribute("aria-selected",x===v); });
 }
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>show(b.dataset.v)));
 window.addEventListener("beforeunload",e=>{ if(DIRTY||BDIRTY){ e.preventDefault(); e.returnValue=""; } });

@@ -29,7 +29,8 @@ def must_replace(s, old, new):
 
 
 HIDDEN = ['clock', 'club_name', 'dial_text', 'lower_line', 'filament_housing',
-          'filament_accents', 'filament_dial', 'filament_numerals', 'custom_colors', 'spec', 'build_brief', 'order_id']
+          'filament_accents', 'filament_dial', 'filament_numerals', 'custom_colors', 'spec', 'build_brief', 'order_id',
+          'club_portal', 'club_key', 'design_id']
 
 
 def build(t):

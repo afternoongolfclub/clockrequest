@@ -286,6 +286,8 @@ body.asm-open{overflow:hidden}
 .picload{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--muted)}
 .vis-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.clubbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#F6F1E2;border:1px solid #E7DDBF;border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:14px;color:#3E4A43}
+.clubbar b{color:#1C2620}.clubbar a{color:#1E4A3A;font-weight:600}
 </style>
 
 <div class="wrap">
@@ -1558,6 +1560,47 @@ $("costSave").addEventListener("click",async function(){
 /* ---------- go ---------- */
 buildStyles(); buildLayouts(); buildFields(); buildSlots(); renumber(); render();
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(render);
+
+/* ---------- ordering from a club's own page: /?club=<slug>&design=<id> ----------
+   The club's saved design (lettering, colors, crest) and contact details are filled in,
+   and the order is filed under the club. Only works while the club is signed in to its page. */
+(function(){
+  var q=new URLSearchParams(location.search), slug=(q.get("club")||"").toLowerCase().replace(/[^a-z0-9-]/g,""), did=q.get("design")||"";
+  if(!slug) return;
+  var BY_STYLE={"516":"post516","440":"post440","363":"post363","wall":"wallclock"};
+  function filFrom(txt){
+    txt=String(txt||"").trim(); if(!txt) return null;
+    for(var i=0;i<PALETTE.length;i++) for(var j=0;j<PALETTE[i][1].length;j++){
+      var c=PALETTE[i][1][j]; if(txt===PALETTE[i][0]+" "+c[0]+" "+c[1]) return {series:PALETTE[i][0],name:c[0],hex:c[1]}; }
+    return null;
+  }
+  function setVal(id,v){ var el=$(id); if(el && v && !el.value) el.value=v; }
+  fetch("/api/club/"+slug+"/me",{credentials:"same-origin"}).then(function(r){ return r.ok?r.json():null; }).then(function(j){
+    if(!j||!j.club) return;
+    var c=j.club, d=(j.designs||[]).filter(function(x){ return x.id===did; })[0];
+    ["club_portal","club_key","design_id"].forEach(function(k){ var el=$("h_"+k); if(el) el.value={club_portal:slug,club_key:j.formKey,design_id:d?d.id:""}[k]; });
+    setVal("fClub",c.name); setVal("fContact",c.contact); setVal("fEmail",c.email); setVal("fPhone",c.phone);
+    var bar=document.createElement("div"); bar.className="clubbar";
+    bar.innerHTML='<span>Ordering for <b></b>'+(d?' · saved design':'')+'</span><a href="/club/'+slug+'">Back to your club page</a>';
+    bar.querySelector("b").textContent=c.name;
+    var pane=$("paneBuild"); pane.insertBefore(bar,pane.firstChild);
+    if(!d) return;
+    if(BY_STYLE[d.size]) S.style=BY_STYLE[d.size];
+    if(d.size==="wall"){ S.layout="single"; if(d.dial_text) S.year=d.dial_text; }
+    S.topA=d.club_name||""; S.bottom=d.lower_line||""; S.dial=d.dial_text||"";
+    var f=d.filaments||{}, m={body:f.housing,accent:f.accents,dial:f.dial,numeral:f.numerals};
+    Object.keys(m).forEach(function(k){ var x=filFrom(m[k]); if(x) S.fil[k]=x; });
+    $("layoutCard").hidden=isPost();
+    buildStyles(); buildLayouts(); buildFields(); buildSlots(); renumber(); render();
+    if(!d.hasCrest) return;
+    fetch("/api/club/"+slug+"/crest/"+encodeURIComponent(d.id),{credentials:"same-origin"}).then(function(r){ if(!r.ok) throw 0; return r.blob(); }).then(function(b){
+      var ext=(b.type.split("/")[1]||"png").replace("svg+xml","svg").replace("jpeg","jpg");
+      var file=new File([b],"crest."+ext,{type:b.type||"image/png"});
+      try{ var dt=new DataTransfer(); dt.items.add(file); $("logoFile").files=dt.files; }catch(e){}
+      acceptFile(file);
+    }).catch(function(){});
+  }).catch(function(){});
+})();
 })();
 </script>
 
