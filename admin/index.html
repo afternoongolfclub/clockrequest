@@ -83,6 +83,20 @@ label.f{display:block;font-size:12px;font-weight:600;color:var(--ink-2);margin:0
 .pill.cancelled{text-decoration:line-through;color:var(--muted)}
 .pill.onum{background:var(--surface);color:var(--ink);border-color:var(--rule);font-variant-numeric:tabular-nums}
 .onum-t{font:600 12px var(--ui);color:var(--brass-ink);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.oooBar{background:var(--brass-wash);border:1px solid #DCD5B5;color:var(--brass-ink);border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.oooBar b{color:var(--ink)}
+.docs{list-style:none;margin:0 0 10px;padding:0}
+.docs li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--rule-soft)}
+.docs li:last-child{border-bottom:0}
+.docs .acts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.docs .acts .btn{min-height:34px;padding:5px 10px;font-size:13px}
+.dstat{font:600 11.5px var(--ui);padding:3px 8px;border-radius:999px;background:var(--sunk);color:var(--ink-2);border:1px solid var(--rule)}
+.dstat.accepted{background:#E6EFE9;color:var(--ok);border-color:#C3D8CC}
+.dstat.sent{background:#E8EEF9;color:#2C4C8C;border-color:#C8D5EE}
+.lines{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}
+.lines td{padding:4px 3px;vertical-align:top}
+.lines input{min-height:36px;padding:6px 8px;font-size:14px}
+.lines .q{width:64px}.lines .u{width:96px}.lines .x{width:34px}
 .pill.spec{background:#F1EEE6;color:#5E5543;border-color:#DDD6C3}
 .pill.reorder{background:#EAF2EE;color:var(--green);border-color:#C3D8CC}
 /* price list and new-order forms */
@@ -257,13 +271,20 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
     <button role="tab" id="t-orders" aria-selected="false" data-v="orders">Orders</button>
     <button role="tab" id="t-buy" aria-selected="false" data-v="buy">Purchases</button>
     <button role="tab" id="t-cost" aria-selected="false" data-v="cost">Costing</button>
+    <button role="tab" id="t-set" aria-selected="false" data-v="set">Settings</button>
   </nav>
 </header>
 <main>
   <div class="err" id="err" hidden></div>
 
+  <div class="oooBar" id="oooBar" hidden></div>
   <section id="v-dash" role="tabpanel" aria-labelledby="t-dash">
     <div class="kpis" id="kpis"></div>
+    <div class="card" style="margin-bottom:14px">
+      <h2>Build queue</h2>
+      <ul class="list" id="queue"></ul>
+      <p class="note" style="margin:6px 0 0">Approved orders (a customer accepting a quote lands here) and what's printing, oldest approval first.</p>
+    </div>
     <div class="card" style="margin-bottom:14px">
       <h2>Where every order stands</h2>
       <div class="board" id="board"></div>
@@ -385,6 +406,48 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
       <span class="note" id="costMsg"></span>
     </div>
   </section>
+
+  <section id="v-set" role="tabpanel" aria-labelledby="t-set" hidden>
+    <div class="card" style="margin-bottom:14px">
+      <h2>Out of office</h2>
+      <p class="note" style="margin:-4px 0 10px">While this is on, the order site, the wholesale page and every quote and invoice show your message, so customers know production is delayed. It switches itself off after the "back on" date.</p>
+      <label class="chk" style="font-size:15px;font-weight:600"><input type="checkbox" id="oOn"> Out of office</label>
+      <div class="grid3" style="margin-top:10px">
+        <div><label class="f" for="oFrom">Away from</label><input id="oFrom" type="date"></div>
+        <div><label class="f" for="oUntil">Back on</label><input id="oUntil" type="date"></div>
+        <div style="align-self:end"><button class="btn" id="oDefault" type="button">Write the message for me</button></div>
+      </div>
+      <div style="margin-top:10px"><label class="f" for="oMsg">Message customers see</label><textarea id="oMsg" maxlength="600" rows="3"></textarea></div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h2>Business details</h2>
+        <p class="note" style="margin:-4px 0 10px">Shown on quotes, invoices and wholesale sheets.</p>
+        <div class="bform">
+          <div class="wide"><label class="f" for="sbName">Business name</label><input id="sbName" maxlength="100"></div>
+          <div><label class="f" for="sbOwner">Your name (signs texts and emails)</label><input id="sbOwner" maxlength="60"></div>
+          <div><label class="f" for="sbEmail">Email</label><input id="sbEmail" type="email" maxlength="120"></div>
+          <div><label class="f" for="sbPhone">Phone</label><input id="sbPhone" maxlength="40"></div>
+          <div><label class="f" for="sbSite">Website</label><input id="sbSite" maxlength="100"></div>
+          <div class="wide"><label class="f" for="sbAddr">Address (optional)</label><input id="sbAddr" maxlength="200"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Quotes and invoices</h2>
+        <div class="bform">
+          <div><label class="f" for="sdQDays">Quotes are good for (days)</label><input id="sdQDays" type="number" min="1" max="365" inputmode="numeric"></div>
+          <div><label class="f" for="sdIDays">Invoices are due in (days)</label><input id="sdIDays" type="number" min="0" max="365" inputmode="numeric"></div>
+          <div class="wide"><label class="f" for="sdQTerms">Quote terms</label><textarea id="sdQTerms" maxlength="1500" rows="3"></textarea></div>
+          <div class="wide"><label class="f" for="sdPay">How to pay (on invoices)</label><textarea id="sdPay" maxlength="1500" rows="3"></textarea></div>
+          <div class="wide"><label class="f" for="sdITerms">Invoice note</label><textarea id="sdITerms" maxlength="1500" rows="2"></textarea></div>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:14px">
+      <button class="btn primary" id="setSave" type="button">Save settings</button>
+      <span class="note" id="setMsg"></span>
+    </div>
+  </section>
 </main>
 
 <div class="sheet" id="sheet" hidden>
@@ -452,7 +515,7 @@ async function api(path,opt){
   const r=await fetch("/api/admin/"+path,Object.assign({headers:{"content-type":"application/json"},credentials:"same-origin"},opt||{}));
   if(r.status===401){ location.href="/admin/"; throw new Error("Signed out"); }
   const j=await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(j.error||("Error "+r.status));
+  if(!r.ok) throw Object.assign(new Error(j.error||("Error "+r.status)),{status:r.status,body:j});
   return j;
 }
 // photos are shrunk in the browser to a long side of 2000 px as JPEG, so phone pictures upload quickly
@@ -532,8 +595,9 @@ const received=o=>String(o.order.received||"").slice(0,10)||o.id.slice(0,4)+"-"+
 async function load(){
   showErr(null);
   try{
-    const [o,c,b,w]=await Promise.all([api("orders"),api("costing"),api("purchases"),api("wholesale").catch(()=>({}))]);
+    const [o,c,b,w,st]=await Promise.all([api("orders"),api("costing"),api("purchases"),api("wholesale").catch(()=>({})),api("settings").catch(()=>({}))]);
     ORDERS=o.orders||[]; BUYS=b.purchases||[]; mergeCost(c.costing); WHOLESALE=w.wholesale||null;
+    if(st.settings){ SETTINGS=st.settings; fillSettings(); }
     renderAll();
   }catch(e){ showErr(e); $("orders").innerHTML='<div class="empty">Orders could not be loaded.</div>'; }
 }
@@ -583,7 +647,11 @@ function renderDash(){
   $("due").innerHTML=dueSoon.length?dueSoon.slice(0,8).map(o=>li(o,(due(o)<today()?'<b style="color:var(--warn)">overdue </b>':'')+esc(due(o)))).join(""):'<li class="note" style="cursor:default">Nothing due in the next two weeks.</li>';
   const owedL=committed.filter(o=>billed(o)-paid(o)>0.005);
   $("owed").innerHTML=owedL.length?owedL.map(o=>li(o,money(billed(o)-paid(o)))).join(""):'<li class="note" style="cursor:default">Nothing outstanding.</li>';
-  document.querySelectorAll("#due [data-id],#owed [data-id]").forEach(l=>l.addEventListener("click",()=>openOrder(l.dataset.id)));
+  // build queue: printing first, then approved by when they were approved
+  const approvedAt=o=>{ const h=((o.admin&&o.admin.history)||[]).filter(x=>x.status==="approved"); return h.length?h[h.length-1].at:received(o); };
+  const queue=ORDERS.filter(o=>["approved","printing"].includes(status(o))).sort((a,b)=>(status(a)==="printing"?0:1)-(status(b)==="printing"?0:1)||String(approvedAt(a)).localeCompare(String(approvedAt(b))));
+  $("queue").innerHTML=queue.length?queue.map((o,i)=>li(o,(status(o)==="printing"?'<span class="pill printing">Printing</span>':'#'+(i+1-queue.filter(x=>status(x)==="printing").length)+' · approved '+esc(String(approvedAt(o)).slice(0,10)))+(due(o)?' · due '+esc(due(o)):''))).join(""):'<li class="note" style="cursor:default">Nothing waiting to build.</li>';
+  document.querySelectorAll("#due [data-id],#owed [data-id],#queue [data-id]").forEach(l=>l.addEventListener("click",()=>openOrder(l.dataset.id)));
   // filament
   const used={body:0,accent:0,dial:0,black:0,purge:0};
   ORDERS.filter(o=>["printing","ready","delivered"].includes(status(o))&&received(o).startsWith(y)).forEach(o=>{
@@ -622,7 +690,7 @@ $("reload").addEventListener("click",load);
 let CUR=null, DIRTY=false;
 async function openOrder(id){
   const o=ORDERS.find(x=>x.id===id); if(!o) return;
-  CUR={id, o, admin:JSON.parse(JSON.stringify(o.admin||{status:"new",price:0,payments:[],notes:"",promised:""})), brief:""};
+  CUR={id, o, admin:JSON.parse(JSON.stringify(o.admin||{status:"new",price:0,payments:[],notes:"",promised:""})), brief:"", loadedAt:(o.admin&&o.admin.updatedAt)||""};
   // pricing defaults to the wholesale list; a quote saved before price lists existed stays as typed
   if(!CUR.admin.pricing) CUR.admin.pricing=defaultPricing(o,CUR.admin);
   if(CUR.admin.setup===undefined) CUR.admin.setup=!(isReorder(o)||isSpec(o));
@@ -681,6 +749,10 @@ function renderOrder(){
           ' (total '+money(bl.reduce((s,b)=>s+(+b.amount||0),0))+'). The profit figure uses Costing, not these.</p>'; })()+
       '<table class="pay"><tbody id="dPays"></tbody></table>'+
       '<button class="btn" id="dAddPay" type="button" style="margin-top:8px">+ Record a payment</button></div>'+
+
+    '<div class="card"><h2>Quotes and invoices</h2><ul class="docs" id="dDocs"></ul>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="dNewQuote" type="button">+ New quote</button><button class="btn" id="dNewInv" type="button">+ New invoice</button></div>'+
+      '<div id="dDocEd"></div></div>'+
 
     '<div class="card"><h2>Club and contact</h2><dl class="kv">'+
       '<dt>Club</dt><dd>'+esc(cu.club||od.club_name||"–")+'</dd>'+
@@ -755,6 +827,9 @@ function renderOrder(){
     if(a.pricing==="wholesale"||a.pricing==="retail") a.price=autoPrice(o,a); else if(a.pricing==="none") a.price=0; dirty(); renderOrder(); }));
   if($("dSetup")) $("dSetup").addEventListener("change",e=>{ a.setup=e.target.checked; a.price=autoPrice(o,a); dirty(); renderOrder(); });
   $("dShip").addEventListener("change",e=>{ a.ship=+e.target.value||0; dirty(); renderOrder(); });
+  drawDocs();
+  $("dNewQuote").addEventListener("click",()=>docEditor("quote"));
+  $("dNewInv").addEventListener("click",()=>docEditor("invoice"));
   $("dPromised").addEventListener("change",e=>{ a.promised=e.target.value; dirty(); });
   $("dNotes").addEventListener("input",e=>{ a.notes=e.target.value; dirty(); });
   $("dCopy").addEventListener("click",()=>{ navigator.clipboard.writeText(CUR.brief).then(()=>$("dCopied").textContent="Copied.",()=>$("dCopied").textContent="Copy was blocked: open Show the brief and copy it."); });
@@ -763,11 +838,133 @@ function dirty(){ DIRTY=true; window.confirmClose=false; $("dMsg").textContent="
 $("dSave").addEventListener("click",async()=>{
   if(!CUR) return; const btn=$("dSave"); btn.disabled=true; $("dMsg").textContent="Saving…";
   try{
-    const r=await api("orders/"+encodeURIComponent(CUR.id),{method:"PUT",body:JSON.stringify(CUR.admin)});
-    CUR.admin=r.admin; CUR.o.admin=r.admin; DIRTY=false; $("dMsg").textContent="Saved."; renderOrder(); renderDash(); renderOrders();
-  }catch(e){ $("dMsg").textContent="Not saved: "+e.message; }
+    const r=await api("orders/"+encodeURIComponent(CUR.id),{method:"PUT",body:JSON.stringify(Object.assign({},CUR.admin,{_loadedAt:CUR.loadedAt||""}))});
+    CUR.admin=r.admin; CUR.o.admin=r.admin; CUR.loadedAt=r.admin.updatedAt; DIRTY=false; $("dMsg").textContent="Saved."; renderOrder(); renderDash(); renderOrders();
+  }catch(e){
+    if(e.status===409&&e.body&&e.body.admin){ CUR.o.admin=e.body.admin; DIRTY=false; const id=CUR.id; $("sheet").hidden=true; CUR=null; openOrder(id).then(()=>{ $("dMsg").textContent=e.message; }); renderDash(); renderOrders(); }
+    else $("dMsg").textContent="Not saved: "+e.message;
+  }
   btn.disabled=false;
 });
+
+/* ---------- quotes and invoices ---------- */
+let SETTINGS={business:{name:"Club Clocks by Afternoon Golf Club",owner:"Rudy",email:"afternoongolfclub@gmail.com",phone:"",site:"clocks.afternoongolfclub.com",address:""},
+  docs:{quoteDays:30,invoiceDays:14,quoteTerms:"",payment:"",invoiceTerms:""},ooo:{on:false,from:"",until:"",message:""}};
+const docUrl=d=>location.origin+(d.kind==="invoice"||/^INV/.test(d.no)?"/i/":"/q/")+d.token;
+const DSTAT={sent:"Sent",accepted:"Accepted",superseded:"Replaced",withdrawn:"Withdrawn"};
+const firstName=s=>String(s||"").trim().split(/\s+/)[0]||"";
+function docMessage(o,d,inv){
+  const cu=o.order.customer||{}, b=SETTINGS.business, hi=firstName(cu.contact)?"Hi "+firstName(cu.contact)+", ":"Hi, ";
+  const url=docUrl(Object.assign({kind:inv?"invoice":"quote"},d));
+  if(inv){ const bal=Math.max(0,d.total-paid(o));
+    return {subject:"Invoice "+d.no+" from "+(b.name||"Club Clocks"),
+      text:hi+"here's invoice "+d.no+" for "+club(o)+": "+url+"\nBalance due "+money(bal)+(d.dueDate?" by "+d.dueDate:"")+". Thank you! – "+(b.owner||"")};
+  }
+  return {subject:"Your Club Clocks quote "+d.no,
+    text:hi+"your Club Clocks quote "+d.no+" for "+club(o)+" is ready: "+url+"\nTap Accept on the quote to put your clocks in the build queue. Any questions, just reply. – "+(b.owner||"")};
+}
+function drawDocs(){
+  const o=CUR.o, a=CUR.admin, list=[].concat((a.quotes||[]).map(d=>Object.assign({kind:"quote"},d)),(a.invoices||[]).map(d=>Object.assign({kind:"invoice"},d)))
+    .sort((x,y)=>String(y.createdAt).localeCompare(String(x.createdAt)));
+  const cu=o.order.customer||{}, phone=String(cu.phone||"").replace(/[^\d+]/g,""), ios=/iPhone|iPad|Mac/.test(navigator.userAgent);
+  $("dDocs").innerHTML=list.length?list.map(d=>{ const m=docMessage(o,d,d.kind==="invoice"), live=d.status==="sent"||d.status==="accepted";
+    return '<li><span><b>'+esc(d.no)+'</b> · '+money(d.total)+' <span class="note">· '+esc(String(d.createdAt).slice(0,10))+
+      (d.kind==="quote"&&d.validUntil?' · good through '+esc(d.validUntil):'')+(d.kind==="invoice"&&d.dueDate?' · due '+esc(d.dueDate):'')+
+      (d.acceptedBy?' · accepted by '+esc(d.acceptedBy)+' '+esc(String(d.acceptedAt).slice(0,10)):'')+'</span></span>'+
+      '<span class="dstat '+esc(d.status)+'">'+(DSTAT[d.status]||d.status)+'</span>'+
+      (live?'<span class="acts">'+
+        '<a class="btn" href="sms:'+esc(phone)+(ios?'&':'?')+'body='+encodeURIComponent(m.text)+'">Text</a>'+
+        '<a class="btn" href="mailto:'+esc(cu.email||"")+'?subject='+encodeURIComponent(m.subject)+'&body='+encodeURIComponent(m.text)+'">Email</a>'+
+        '<button class="btn" type="button" data-copy="'+esc(docUrl(d))+'">Copy link</button>'+
+        '<a class="btn" href="'+esc(docUrl(d))+'" target="_blank" rel="noopener">Open</a>'+
+        (d.status==="sent"?'<button class="btn danger" type="button" data-wd="'+esc(d.no)+'">Withdraw</button>':'')+'</span>':'')+'</li>'; }).join("")
+    :'<li class="note" style="display:block">No quotes or invoices yet. A quote takes this order\'s price; the customer accepts it from the link.</li>';
+  $("dDocs").querySelectorAll("[data-copy]").forEach(b=>b.addEventListener("click",()=>navigator.clipboard.writeText(b.dataset.copy).then(()=>{ b.textContent="Copied"; },()=>{ b.textContent="Copy blocked"; })));
+  $("dDocs").querySelectorAll("[data-wd]").forEach(b=>twoTap(b,async()=>{
+    try{ const r=await api("orders/"+encodeURIComponent(CUR.id)+"/docs/"+encodeURIComponent(b.dataset.wd)+"/withdraw",{method:"POST"});
+      mergeDocs(r.admin); drawDocs(); }catch(e){ $("dMsg").textContent=e.message; } }));
+  if(!list.length) return;
+}
+// quote/invoice changes come back from the server; keep the rest of the sheet (and any unsaved edits) as they are
+function mergeDocs(adm){ ["quotes","invoices","status","history","updatedAt","price","ship","pricing","setup"].forEach(k=>{ if(adm[k]!==undefined&&(k==="quotes"||k==="invoices"||k==="updatedAt"||!DIRTY)) CUR.admin[k]=adm[k]; });
+  CUR.loadedAt=adm.updatedAt; CUR.o.admin=Object.assign({},CUR.o.admin||{},adm); renderOrders(); renderDash(); }
+function docEditor(kind){
+  const o=CUR.o, a=CUR.admin, q=qty(o), inv=kind==="invoice";
+  if(DIRTY){ $("dMsg").innerHTML='<b style="color:var(--warn)">Save your changes first</b>, so the '+kind+' uses them.'; return; }
+  // start from the accepted quote (invoices), else this order's price list
+  const acc=(a.quotes||[]).filter(x=>x.status==="accepted").pop();
+  let lines;
+  if(inv&&acc) lines=acc.lines.map(l=>({desc:l.desc,qty:l.qty,unit:l.unit}));
+  else {
+    const setup=a.setup&&(a.pricing==="wholesale"||a.pricing==="retail")?SETUP_FEE:0, clocks=Math.max(0,(+a.price||price(o))-setup);
+    const what=(size(o)==="wall"?"Wall clock 229 mm (9.0 in)":"Post clock "+SIZEL[size(o)])+", custom lettering"+(o.files.some(f=>/^crest/.test(f))?" and crest":"")+" — "+(o.order.club_name||club(o));
+    lines=[{desc:what,qty:q,unit:Math.round(clocks/q*100)/100}];
+    if(setup) lines.push({desc:"Setup fee, first run of this design",qty:1,unit:setup});
+  }
+  let ship=inv&&acc?acc.ship:(+a.ship||0); const days=inv?SETTINGS.docs.invoiceDays:SETTINGS.docs.quoteDays;
+  const ed=$("dDocEd");
+  const draw=()=>{
+    const sub=lines.reduce((t,l)=>t+(+l.qty||0)*(+l.unit||0),0);
+    ed.innerHTML='<div class="newcard" style="margin:12px 0 0"><h2>'+(inv?"New invoice":"New quote")+'</h2>'+
+      '<table class="lines"><tbody>'+lines.map((l,i)=>'<tr><td><input data-i="'+i+'" data-k="desc" value="'+esc(l.desc)+'" aria-label="Description"></td>'+
+        '<td class="q"><input data-i="'+i+'" data-k="qty" type="number" min="0" step="1" value="'+l.qty+'" aria-label="Quantity"></td>'+
+        '<td class="u"><input data-i="'+i+'" data-k="unit" type="number" min="0" step="0.01" value="'+l.unit+'" aria-label="Unit price"></td>'+
+        '<td class="x"><button class="btn" type="button" data-del="'+i+'" aria-label="Remove line">×</button></td></tr>').join("")+'</tbody></table>'+
+      '<button class="btn" type="button" id="deAdd">+ Line</button>'+
+      '<div class="grid3" style="margin-top:10px"><div><label class="f" for="deShip">Shipping and handling ($)</label><input id="deShip" type="number" min="0" step="0.01" value="'+(ship||"")+'" placeholder="Not yet"></div>'+
+        '<div><label class="f" for="deDays">'+(inv?"Due in (days)":"Good for (days)")+'</label><input id="deDays" type="number" min="0" max="365" value="'+days+'"></div>'+
+        '<div style="align-self:end;font-weight:700">Total '+money(sub+(+ship||0))+'</div></div>'+
+      '<div style="margin-top:10px"><label class="f" for="deNotes">Note to the customer (optional)</label><input id="deNotes" maxlength="1500" placeholder="'+(inv?"Thanks for your order!":"Lettering and colors as in your preview")+'"></div>'+
+      '<div class="bacts"><button class="btn primary" type="button" id="deGo">Create '+kind+'</button><button class="btn" type="button" id="deX">Cancel</button><span class="msg" id="deMsg"></span></div></div>';
+    ed.querySelectorAll("[data-k]").forEach(el=>el.addEventListener("change",()=>{ const l=lines[+el.dataset.i]; l[el.dataset.k]=el.dataset.k==="desc"?el.value:(+el.value||0); const n=$("deNotes").value; draw(); $("deNotes").value=n; }));
+    ed.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>{ lines.splice(+b.dataset.del,1); draw(); }));
+    $("deAdd").addEventListener("click",()=>{ lines.push({desc:"",qty:1,unit:0}); draw(); });
+    $("deShip").addEventListener("change",e=>{ ship=+e.target.value||0; draw(); });
+    $("deX").addEventListener("click",()=>{ ed.innerHTML=""; });
+    $("deGo").addEventListener("click",async()=>{
+      $("deGo").disabled=true; $("deMsg").textContent="Creating…";
+      try{
+        const r=await api("orders/"+encodeURIComponent(CUR.id)+"/"+(inv?"invoices":"quotes"),{method:"POST",body:JSON.stringify({lines,ship,days:+$("deDays").value,notes:$("deNotes").value})});
+        mergeDocs(r.admin); ed.innerHTML=""; renderOrder();
+        $("dMsg").textContent=(inv?"Invoice ":"Quote ")+r.doc.no+" is ready: use Text or Email to send it.";
+      }catch(e){ $("deMsg").textContent="Not created: "+e.message; $("deGo").disabled=false; }
+    });
+  };
+  draw(); ed.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+
+/* ---------- settings and out of office ---------- */
+function fillSettings(){
+  const b=SETTINGS.business, d=SETTINGS.docs, o=SETTINGS.ooo;
+  $("sbName").value=b.name||""; $("sbOwner").value=b.owner||""; $("sbEmail").value=b.email||""; $("sbPhone").value=b.phone||""; $("sbSite").value=b.site||""; $("sbAddr").value=b.address||"";
+  $("sdQDays").value=d.quoteDays; $("sdIDays").value=d.invoiceDays; $("sdQTerms").value=d.quoteTerms||""; $("sdPay").value=d.payment||""; $("sdITerms").value=d.invoiceTerms||"";
+  $("oOn").checked=!!o.on; $("oFrom").value=o.from||""; $("oUntil").value=o.until||""; $("oMsg").value=o.message||"";
+  drawOooBar();
+}
+function oooLive(){ const o=SETTINGS.ooo; return o.on&&(!o.until||today()<=o.until); }
+function drawOooBar(){
+  const o=SETTINGS.ooo, bar=$("oooBar");
+  if(!oooLive()){ bar.hidden=true; return; }
+  bar.hidden=false; bar.innerHTML='<b>Out of office is on'+(o.until?' until '+esc(o.until):'')+'.</b> Customers see: “'+esc(o.message||"production is delayed")+'”<span style="flex:1"></span><button class="btn" type="button" id="oooOff">Turn off</button>';
+  $("oooOff").addEventListener("click",async()=>{ $("oOn").checked=false; await saveSettings(); });
+}
+const fmtDay=s=>s?new Date(s+"T12:00:00").toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"}):"";
+$("oDefault").addEventListener("click",()=>{
+  const f=$("oFrom").value, u=$("oUntil").value;
+  $("oMsg").value="We're away"+(f?" from "+fmtDay(f):"")+(u?" until "+fmtDay(u):"")+", so production is paused. You can still order and accept quotes; we'll start building as soon as we're back"+(u?" and confirm your timing then":"")+". Thanks for your patience!";
+});
+async function saveSettings(){
+  const s={business:{name:$("sbName").value,owner:$("sbOwner").value,email:$("sbEmail").value,phone:$("sbPhone").value,site:$("sbSite").value,address:$("sbAddr").value},
+    docs:{quoteDays:+$("sdQDays").value,invoiceDays:+$("sdIDays").value,quoteTerms:$("sdQTerms").value,payment:$("sdPay").value,invoiceTerms:$("sdITerms").value},
+    ooo:{on:$("oOn").checked,from:$("oFrom").value,until:$("oUntil").value,message:$("oMsg").value.trim()}};
+  if(s.ooo.on&&!s.ooo.message){ $("setMsg").textContent="Write the message customers will see (or use Write the message for me)."; show("set"); $("oMsg").focus(); return; }
+  $("setSave").disabled=true; $("setMsg").textContent="Saving…";
+  try{ const r=await api("settings",{method:"PUT",body:JSON.stringify({settings:s})}); SETTINGS=r.settings; fillSettings();
+    $("setMsg").textContent=oooLive()?"Saved. Out of office is on: customers see your message within a minute.":"Saved."; }
+  catch(e){ $("setMsg").textContent="Not saved: "+e.message; }
+  $("setSave").disabled=false;
+}
+$("setSave").addEventListener("click",saveSettings);
 
 /* ---------- new orders made here: duplicate (reorder) and spec ---------- */
 const localStamp=()=>{ const n=new Date(); return ymd(n).replace(/-/g,"")+"-"+pad(n.getHours())+pad(n.getMinutes())+pad(n.getSeconds()); };
@@ -1037,7 +1234,7 @@ $("costSave").addEventListener("click",async()=>{
 
 /* ---------- tabs ---------- */
 function show(v){
-  ["dash","orders","buy","cost"].forEach(x=>{ $("v-"+x).hidden=x!==v; $("t-"+x).setAttribute("aria-selected",x===v); });
+  ["dash","orders","buy","cost","set"].forEach(x=>{ $("v-"+x).hidden=x!==v; $("t-"+x).setAttribute("aria-selected",x===v); });
 }
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>show(b.dataset.v)));
 window.addEventListener("beforeunload",e=>{ if(DIRTY||BDIRTY){ e.preventDefault(); e.returnValue=""; } });

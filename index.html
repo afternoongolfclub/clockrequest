@@ -303,6 +303,7 @@ body.asm-open{overflow:hidden}
     </div>
   </header>
 
+  <div class="oooNote" id="oooNote" role="status" hidden></div>
   <div id="paneBuild" role="tabpanel" aria-labelledby="tabBuild">
   <div class="panes">
     <!-- STAGE -->
@@ -1269,6 +1270,13 @@ buildStyles(); buildLayouts(); buildFields(); buildSlots(); renumber(); render()
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(render);
 syncHidden();
 })();
+</script>
+
+<script>
+/* out of office: the shop switches this on in the admin's Settings; nothing shows otherwise */
+(function(){ try{ fetch("/api/status").then(function(r){ return r.ok?r.json():null; }).then(function(d){
+  if(!d||!d.ooo||!d.ooo.message) return; var el=document.getElementById("oooNote"); if(!el) return;
+  el.innerHTML="<b>Production note.</b> "; el.appendChild(document.createTextNode(d.ooo.message)); el.hidden=false; }).catch(function(){}); }catch(e){} })();
 </script>
 </body>
 </html>

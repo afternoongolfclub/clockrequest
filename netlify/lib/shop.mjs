@@ -1,0 +1,97 @@
+/**
+ * Shared by the admin API and the public quote/invoice and status functions:
+ * GitHub access to the private pipeline repo, shop settings, and quote/invoice arithmetic.
+ */
+export const REPO = process.env.CLOCK_PIPELINE_REPO || 'afternoongolfclub/clock-pipeline';
+export const BRANCH = 'main';
+export const SETTINGS_PATH = 'config/settings.json';
+
+export function gh(path, init = {}) {
+  return fetch(`https://api.github.com/repos/${REPO}/${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${process.env.CLOCK_PIPELINE_TOKEN}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'clubclocks-shop',
+      ...(init.headers || {}),
+    },
+  });
+}
+
+export async function readJSON(path) {
+  const r = await gh(`contents/${path}?ref=${BRANCH}`);
+  if (r.status === 404) return { data: null, sha: null };
+  if (!r.ok) throw new Error(`GitHub ${r.status} reading ${path}`);
+  const j = await r.json();
+  return { data: JSON.parse(Buffer.from(j.content, 'base64').toString('utf8')), sha: j.sha };
+}
+
+// read, change and write back; retried if the file changed underneath
+export async function updateJSON(path, change, message) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { data, sha } = await readJSON(path);
+    const next = change(data);
+    const r = await gh(`contents/${path}`, {
+      method: 'PUT',
+      body: JSON.stringify({ message, branch: BRANCH, ...(sha ? { sha } : {}),
+        content: Buffer.from(JSON.stringify(next, null, 1) + '\n').toString('base64') }),
+    });
+    if (r.ok) return next;
+    if (r.status !== 409 && r.status !== 422) throw new Error(`GitHub ${r.status} saving ${path}`);
+  }
+  throw new Error(`Could not save ${path}: it changed while saving. Try again.`);
+}
+
+export const num = (v) => { const n = Math.round((+v || 0) * 100) / 100; return Number.isFinite(n) ? n : 0; };
+export const str = (v, n = 2000) => String(v ?? '').slice(0, n);
+
+export const DEFAULT_SETTINGS = {
+  business: { name: 'Club Clocks by Afternoon Golf Club', owner: 'Rudy', email: 'afternoongolfclub@gmail.com', phone: '', address: '',
+    site: 'clocks.afternoongolfclub.com' },
+  docs: {
+    quoteDays: 30, invoiceDays: 14,
+    quoteTerms: 'Prices are in US dollars. Accepting this quote puts your order in the build queue; we confirm the timing when we start.',
+    payment: 'Pay by cash, check, Venmo or Zelle. Ask us for the details.',
+    invoiceTerms: 'Thank you for your order.',
+  },
+  ooo: { on: false, from: '', until: '', message: '' },
+};
+
+export function cleanSettings(b) {
+  const d = DEFAULT_SETTINGS, x = b || {}, bz = x.business || {}, dc = x.docs || {}, o = x.ooo || {};
+  const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '');
+  return {
+    business: { name: str(bz.name ?? d.business.name, 100), owner: str(bz.owner ?? d.business.owner, 60), email: str(bz.email ?? d.business.email, 120),
+      phone: str(bz.phone ?? d.business.phone, 40), address: str(bz.address ?? d.business.address, 200), site: str(bz.site ?? d.business.site, 100) },
+    docs: { quoteDays: Math.max(1, Math.min(365, parseInt(dc.quoteDays ?? d.docs.quoteDays, 10) || 30)),
+      invoiceDays: Math.max(0, Math.min(365, parseInt(dc.invoiceDays ?? d.docs.invoiceDays, 10) || 0)),
+      quoteTerms: str(dc.quoteTerms ?? d.docs.quoteTerms, 1500), payment: str(dc.payment ?? d.docs.payment, 1500),
+      invoiceTerms: str(dc.invoiceTerms ?? d.docs.invoiceTerms, 1500) },
+    ooo: { on: !!o.on, from: date(o.from), until: date(o.until), message: str(o.message, 600) },
+  };
+}
+export async function getSettings() {
+  const { data } = await readJSON(SETTINGS_PATH);
+  return cleanSettings(data || DEFAULT_SETTINGS);
+}
+// out of office is shown only while it's switched on and the "back on" date hasn't passed (Central time)
+export function activeOoo(s) {
+  const o = s.ooo || {};
+  if (!o.on) return null;
+  const today = new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10);
+  if (o.until && today > o.until) return null;
+  return { from: o.from, until: o.until, message: o.message };
+}
+
+// quote / invoice lines: [{desc, qty, unit}] -> amounts and totals, all in dollars
+export function cleanLines(lines) {
+  return (Array.isArray(lines) ? lines : []).slice(0, 20).map((l) => {
+    const qty = Math.max(0, Math.min(10000, num(l.qty))), unit = num(l.unit);
+    return { desc: str(l.desc, 200).trim(), qty, unit, amount: num(qty * unit) };
+  }).filter((l) => l.desc && (l.qty || l.unit));
+}
+export function totals(lines, ship) {
+  const subtotal = num(lines.reduce((s, l) => s + l.amount, 0));
+  return { subtotal, ship: num(ship), total: num(subtotal + num(ship)) };
+}

@@ -19,6 +19,13 @@
  *   GET  /api/admin/file/<id>/<name>    a crest file
  *   GET  /api/admin/costing             costing settings
  *   PUT  /api/admin/costing             save costing settings
+ *   GET  /api/admin/settings            shop settings: business details, document wording, out of office
+ *   PUT  /api/admin/settings            save them
+ *   POST /api/admin/orders/<id>/quotes          make a quote: {lines:[{desc,qty,unit}], ship, notes, days}
+ *   POST /api/admin/orders/<id>/invoices        make an invoice: same shape
+ *   POST /api/admin/orders/<id>/docs/<no>/withdraw   withdraw a quote or invoice (its link then says so)
+ *   Quotes and invoices live in admin.json; each has an unguessable link, links/<token>.json, that the
+ *   public /api/doc function (netlify/functions/doc.mjs) serves at /q/<token> and /i/<token>.
  *   GET  /api/admin/wholesale           the published wholesale price list (config/wholesale_prices.json)
  *   PUT  /api/admin/wholesale           publish a new one (the /wholesale page reads it through /api/wholesale-prices)
  *   GET  /api/admin/sheets              saved wholesale sheets (customized price sheets for a customer)
@@ -34,6 +41,9 @@
  *   DELETE /api/admin/orders/<id>/photos/<name>      remove a photo
  *   GET  /api/admin/file/<id>/photos/<name>          a photo
  */
+import { randomBytes } from 'node:crypto';
+import { getSettings, cleanSettings, cleanLines, totals, SETTINGS_PATH } from '../lib/shop.mjs';
+
 
 const REPO = process.env.CLOCK_PIPELINE_REPO || 'afternoongolfclub/clock-pipeline';
 const BRANCH = 'main';
@@ -200,8 +210,46 @@ function cleanAdmin(b, prev) {
     })).filter((p) => p.amount),
     notes: str(b.notes, 5000),
     history,
+    quotes: Array.isArray(prev?.quotes) ? prev.quotes : [],        // made by their own routes, never by this save
+    invoices: Array.isArray(prev?.invoices) ? prev.invoices : [],
     updatedAt: new Date().toISOString(),
   };
+}
+
+// --- quotes and invoices -----------------------------------------------------------------------
+const docToken = () => randomBytes(18).toString('base64url');   // 24 characters, unguessable
+const addDays = (d) => new Date(Date.now() - 6 * 3600e3 + d * 864e5).toISOString().slice(0, 10);   // Central time
+
+async function makeDoc(id, kind, b) {
+  const { data: order } = await readJSON(`requests/${id}/order.json`);
+  if (!order) throw Object.assign(new Error('No such order'), { status: 404 });
+  const lines = cleanLines(b.lines);
+  if (!lines.length) throw Object.assign(new Error('Add at least one line'), { status: 400 });
+  const settings = await getSettings();
+  const t = totals(lines, b.ship);
+  const token = docToken();
+  const now = new Date().toISOString();
+  let doc;
+  const admin = await updateJSON(`requests/${id}/admin.json`, (a) => {
+    a = a || { status: 'new', price: 0, ship: 0, promised: '', payments: [], notes: '', history: [] };
+    const digits = String(a.number || '').replace(/\D/g, '') || id.slice(-4);
+    const list = kind === 'quote' ? (a.quotes || []) : (a.invoices || []);
+    const n = list.length + 1;
+    const no = kind === 'quote' ? `Q-${digits}-${n}` : (n === 1 ? `INV-${digits}` : `INV-${digits}-${n}`);
+    const days = parseInt(b.days, 10);
+    doc = { no, token, status: 'sent', createdAt: now, lines, ...t, notes: str(b.notes, 1500).trim(),
+      ...(kind === 'quote' ? { validUntil: addDays(Number.isFinite(days) ? days : settings.docs.quoteDays) }
+                           : { dueDate: addDays(Number.isFinite(days) ? days : settings.docs.invoiceDays) }) };
+    const older = list.map((q) => (kind === 'quote' && q.status === 'sent' ? { ...q, status: 'superseded' } : q));
+    const next = { ...a, [kind === 'quote' ? 'quotes' : 'invoices']: [...older, doc], updatedAt: now };
+    if (kind === 'quote' && (a.status || 'new') === 'new') {
+      next.status = 'quoted';
+      next.history = [...(a.history || []), { at: now, status: 'quoted', note: `Quote ${no} sent` }];
+    }
+    return next;
+  }, `${kind === 'quote' ? 'Quote' : 'Invoice'} for ${id}`);
+  await putFile(`links/${token}.json`, Buffer.from(JSON.stringify({ id, kind, no: doc.no, createdAt: now }, null, 1) + '\n'), `Link for ${doc.no}`);
+  return { doc, admin };
 }
 
 function cleanPurchase(b, id) {
@@ -409,7 +457,12 @@ export default async (req) => {
         const { data: order } = await readJSON(`requests/${id}/order.json`);
         if (!order) return json({ error: 'No such order' }, 404);
         const { data: prev } = await readJSON(`requests/${id}/admin.json`);
-        const admin = cleanAdmin(await req.json(), prev);
+        const body = await req.json();
+        // someone else changed this order since the sheet was opened (a customer accepting a quote, say): don't overwrite it
+        if (prev && prev.updatedAt && body._loadedAt && prev.updatedAt > body._loadedAt) {
+          return json({ error: 'This order changed since you opened it (a quote may have been accepted). It has been reloaded: check it and save again.', admin: prev }, 409);
+        }
+        const admin = cleanAdmin(body, prev);
         await writeJSON(`requests/${id}/admin.json`, admin, `Admin ${id}: ${admin.status}`);
         return json({ ok: true, admin });
       }
@@ -484,6 +537,27 @@ export default async (req) => {
         await writeJSON('config/costing.json', costing, 'Costing settings');
         return json({ ok: true });
       }
+    }
+    if (parts[0] === 'settings' && parts.length === 1) {
+      if (req.method === 'GET') return json({ settings: await getSettings() });
+      if (req.method === 'PUT') {
+        const settings = cleanSettings((await req.json()).settings);
+        await writeJSON(SETTINGS_PATH, settings, settings.ooo.on ? 'Settings (out of office on)' : 'Settings');
+        return json({ ok: true, settings });
+      }
+    }
+    if (parts[0] === 'orders' && ID.test(parts[1] || '') && parts.length === 3 && (parts[2] === 'quotes' || parts[2] === 'invoices') && req.method === 'POST') {
+      const out = await makeDoc(parts[1], parts[2] === 'quotes' ? 'quote' : 'invoice', await req.json());
+      return json({ ok: true, ...out }, 201);
+    }
+    if (parts[0] === 'orders' && ID.test(parts[1] || '') && parts[2] === 'docs' && parts[4] === 'withdraw' && parts.length === 5 && req.method === 'POST') {
+      const no = parts[3];
+      const admin = await updateJSON(`requests/${parts[1]}/admin.json`, (a) => {
+        if (!a) throw Object.assign(new Error('No such order'), { status: 404 });
+        const fix = (l) => (l || []).map((d) => (d.no === no && d.status !== 'accepted' ? { ...d, status: 'withdrawn' } : d));
+        return { ...a, quotes: fix(a.quotes), invoices: fix(a.invoices), updatedAt: new Date().toISOString() };
+      }, `Withdrew ${no}`);
+      return json({ ok: true, admin });
     }
     if (parts[0] === 'wholesale' && parts.length === 1) {
       const path = 'config/wholesale_prices.json';

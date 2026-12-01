@@ -98,6 +98,8 @@ tr.total td{font-weight:700;color:var(--green);border-bottom:0;border-top:1px so
   .cta a{border:1px solid #1C2620}
   .foot{padding:10px 4px 0}
 }
+.oooNote{background:#F6F1E2;border:1px solid #E7DDBF;color:#5E5021;border-radius:10px;padding:11px 14px;margin:0 0 16px;font-size:14.5px;line-height:1.45}
+.oooNote b{color:#3A3215}
 </style>
 </head>
 <body>
@@ -108,6 +110,7 @@ tr.total td{font-weight:700;color:var(--green);border-bottom:0;border-top:1px so
   </header>
 
   <div class="body">
+    <div class="oooNote" id="oooNote" role="status" hidden></div>
     <p class="lede">Golf post clocks and wall clocks, made to order with your club's name, crest and colors.
       Each clock is 3D printed to order by Afternoon Golf Club. Post clocks twist-lock together with no glue or tools; the wall clock hangs on one screw or two.</p>
 
@@ -236,6 +239,12 @@ tr.total td{font-weight:700;color:var(--green);border-bottom:0;border-top:1px so
     if(d.updatedAt){ const el=document.querySelector(".top .tag span"); if(el) el.textContent="For golf shops and clubs · prices as of "+new Date(d.updatedAt).toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}); }
   }catch(e){}
 })();
+</script>
+<script>
+/* out of office: the shop switches this on in the admin's Settings; nothing shows otherwise */
+(function(){ try{ fetch("/api/status").then(function(r){ return r.ok?r.json():null; }).then(function(d){
+  if(!d||!d.ooo||!d.ooo.message) return; var el=document.getElementById("oooNote"); if(!el) return;
+  el.innerHTML="<b>Production note.</b> "; el.appendChild(document.createTextNode(d.ooo.message)); el.hidden=false; }).catch(function(){}); }catch(e){} })();
 </script>
 </body>
 </html>

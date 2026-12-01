@@ -1,4 +1,6 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.oooNote{background:#F6F1E2;border:1px solid #E7DDBF;color:#5E5021;border-radius:10px;padding:11px 14px;margin:0 0 16px;font-size:14.5px;line-height:1.45}
+.oooNote b{color:#3A3215}
+</style></head><body>
 <title>Club Clocks</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -295,6 +297,7 @@ body.asm-open{overflow:hidden}
     </div>
   </header>
 
+  <div class="oooNote" id="oooNote" role="status" hidden></div>
   <div id="paneBuild" role="tabpanel" aria-labelledby="tabBuild">
   <div class="panes">
     <!-- STAGE -->
@@ -1523,4 +1526,10 @@ if(document.fonts && document.fonts.ready) document.fonts.ready.then(render);
 })();
 </script>
 
+<script>
+/* out of office: the shop switches this on in the admin's Settings; nothing shows otherwise */
+(function(){ try{ fetch("/api/status").then(function(r){ return r.ok?r.json():null; }).then(function(d){
+  if(!d||!d.ooo||!d.ooo.message) return; var el=document.getElementById("oooNote"); if(!el) return;
+  el.innerHTML="<b>Production note.</b> "; el.appendChild(document.createTextNode(d.ooo.message)); el.hidden=false; }).catch(function(){}); }catch(e){} })();
+</script>
 </body></html>

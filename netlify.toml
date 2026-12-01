@@ -16,3 +16,20 @@
     Cache-Control = "no-store"
     X-Robots-Tag = "noindex, nofollow"
     X-Frame-Options = "DENY"
+
+# customers' quotes and invoices: /q/<token> and /i/<token> are both drawn by doc.html
+[[redirects]]
+  from = "/q/*"
+  to = "/doc.html"
+  status = 200
+
+[[redirects]]
+  from = "/i/*"
+  to = "/doc.html"
+  status = 200
+
+[[headers]]
+  for = "/doc.html"
+  [headers.values]
+    Cache-Control = "no-store"
+    X-Robots-Tag = "noindex, nofollow"
