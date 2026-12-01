@@ -23,9 +23,10 @@ Pushes to `main` deploy automatically.
 
 ## Access code
 
-Every request passes through `netlify/edge-functions/gate.ts`, which asks for a
-code before serving anything. Netlify's built-in password protection is a paid
-feature; this does the same job on the free tier.
+The order site is public. Only the wholesale price sheet (`/wholesale` and its
+images) asks for a code, through `netlify/edge-functions/gate.ts`. Netlify's
+built-in password protection is a paid feature; this does the same job on the
+free tier.
 
 The code lives in the `ACCESS_CODE` environment variable, never in this repo.
 Change it under Project configuration > Environment variables, then redeploy.

@@ -2,7 +2,8 @@
  * Access code gate.
  *
  * Netlify's own password protection is a paid feature, so this does the same
- * job at the edge: every request needs a cookie carrying the hash of the code
+ * job at the edge. The order site itself is public; only the wholesale price
+ * sheet (/wholesale and its images) needs a cookie carrying the hash of the code
  * in the ACCESS_CODE environment variable, or it gets a code-entry page.
  *
  * The raw code is never stored in the cookie or in this repository. Change it
@@ -31,8 +32,8 @@ const ADMIN_SALT = '::clubclocks-admin';
 
 type GateText = { action: string; title: string; heading: string; intro: string; label: string; error: string; button: string };
 const CUSTOMER: GateText = {
-  action: '/__gate', title: 'Club Clocks by Afternoon Golf Club', heading: 'Enter your access code',
-  intro: 'This page is for clubs working with the shop. Use the code you were sent.',
+  action: '/__gate', title: 'Wholesale pricing · Club Clocks', heading: 'Wholesale pricing',
+  intro: 'Wholesale pricing is for golf shops and clubs working with the shop. Enter the access code you were sent.',
   label: 'Access code', error: 'That code was not recognised. Check it and try again.', button: 'Continue',
 };
 const ADMIN: GateText = {
@@ -101,14 +102,9 @@ button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 </html>`;
 }
 
-/* brand files a phone fetches for its home-screen icon, before anyone has the code */
-const PUBLIC = new Set(['/favicon.svg', '/favicon-32.png', '/apple-touch-icon.png', '/icon-192.png',
-  '/icon-512.png', '/site.webmanifest', '/logo.svg', '/logo-light.svg', '/logo-mark.svg', '/logo.png', '/logo-light.png',
-  // the assembly guide is open to anyone, so the QR card in the box works without the order code
-  '/assembly', '/assembly.html', '/manifest_516.json', '/manifest_440.json', '/manifest_363.json',
-  '/meshes_516.b64.txt', '/meshes_440.b64.txt', '/meshes_363.b64.txt',
-  // the wholesale price sheet is shared with shops by link
-  '/wholesale', '/wholesale.html', '/wholesale_516.png', '/wholesale_440.png', '/wholesale_363.png']);
+/* the wholesale price sheet and its pictures: the only pages behind the access code */
+const WHOLESALE = new Set(['/wholesale', '/wholesale/', '/wholesale.html',
+  '/wholesale_516.png', '/wholesale_440.png', '/wholesale_363.png']);
 
 const HTML = { 'content-type': 'text/html; charset=utf-8', 'x-robots-tag': 'noindex' };
 
@@ -152,14 +148,16 @@ export default async (request: Request): Promise<Response | undefined> => {
   const url0 = new URL(request.url);
   if (isAdminPath(url0.pathname)) return adminGate(request, url0);   // before the customer gate, which may be open
 
+  const url = new URL(request.url);
+  const isGate = url.pathname === '/__gate';
+  if (!isGate && !WHOLESALE.has(url.pathname)) return;   // the order site is open to everyone
+
   const code = Netlify.env.get('ACCESS_CODE');
-  if (!code) return;                                  // not configured: stay open
+  if (!code) return isGate ? Response.redirect(new URL('/wholesale', url), 303) : undefined;   // not configured: stay open
 
   const expected = await sha256(code + SALT);
-  const url = new URL(request.url);
-  if (PUBLIC.has(url.pathname)) return;
 
-  if (url.pathname === '/__gate') {
+  if (isGate) {
     if (request.method !== 'POST') {
       return new Response(gatePage(false), { status: 401, headers: HTML });
     }
@@ -169,7 +167,7 @@ export default async (request: Request): Promise<Response | undefined> => {
       return new Response(null, {
         status: 303,
         headers: {
-          Location: '/',
+          Location: '/wholesale',
           'Set-Cookie':
             `${COOKIE}=${expected}; Path=/; Max-Age=${THIRTY_DAYS}; HttpOnly; Secure; SameSite=Lax`,
         },
