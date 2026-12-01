@@ -172,7 +172,7 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
 .seg{display:inline-flex;gap:4px;background:var(--sunk);border:1px solid var(--rule);border-radius:10px;padding:4px;margin:0 0 10px}
 .seg button{appearance:none;border:0;background:none;font:600 13px var(--ui);padding:8px 12px;border-radius:7px;color:var(--ink-2);cursor:pointer;min-height:38px}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
-.sum .r{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,90px);gap:8px;padding:6px 0;border-bottom:1px solid var(--rule-soft);font-size:14px}
+.sum .r{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,80px);gap:8px;padding:6px 0;border-bottom:1px solid var(--rule-soft);font-size:14px}
 .sum .r b{text-align:right;font-variant-numeric:tabular-nums}
 .sum .r.big b{font-size:17px}
 @media(max-width:520px){.cg{grid-template-columns:minmax(0,1fr) 76px 70px 62px}}
@@ -344,6 +344,7 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
         <button type="button" data-k="516" aria-pressed="true">516 mm (20.3 in)</button>
         <button type="button" data-k="440" aria-pressed="false">440 mm (17.3 in)</button>
         <button type="button" data-k="363" aria-pressed="false">363 mm (14.3 in)</button>
+        <button type="button" data-k="wall" aria-pressed="false">Wall clock</button>
       </div>
       <div id="costFil"></div>
       <p class="note">Grams per clock for the size above, worked out from the P1S plate files. Replace them with what Bambu Studio reports when you slice. Prices per kilo are shared by both sizes.</p>
@@ -387,14 +388,14 @@ const today=()=>ymd(new Date());
 const STATUSES=[["new","New"],["quoted","Quoted"],["approved","Approved"],["printing","Printing"],["ready","Ready"],["delivered","Delivered"],["cancelled","Cancelled"]];
 const SLABEL=Object.fromEntries(STATUSES);
 const METHODS=["Cash","Check","Card","Venmo","Zelle","PayPal","Other"];
-const SIZEL={"516":"516 mm (20.3 in)","440":"440 mm (17.3 in)","363":"363 mm (14.3 in)"};
+const SIZEL={"516":"516 mm (20.3 in)","440":"440 mm (17.3 in)","363":"363 mm (14.3 in)","wall":"Wall clock 229 mm (9.0 in)"};
 const CATS=[["filament","Filament"],["parts","Clock parts and hardware"],["packaging","Boxes and packing"],["tools","Tools and equipment"],
   ["maintenance","Printer parts and upkeep"],["shipping","Shipping and postage"],["other","Other"]];
 const CATL=Object.fromEntries(CATS);
 
 /* ---------- costing model (same figures as the order site's Costing tab) ---------- */
 const DEFAULT_COST={
-  grams:{"516":{body:388.4,accent:20.5,dial:24.5,black:1.9,purge:42.3},"440":{body:286.9,accent:13.5,dial:20.0,black:1.7,purge:36.6},"363":{body:192.5,accent:8.4,dial:16.4,black:1.5,purge:31.9}},
+  grams:{"516":{body:388.4,accent:20.5,dial:24.5,black:1.9,purge:42.3},"440":{body:286.9,accent:13.5,dial:20.0,black:1.7,purge:36.6},"363":{body:192.5,accent:8.4,dial:16.4,black:1.5,purge:31.9},"wall":{body:233.1,accent:7.3,dial:35.9,black:2.4,purge:28.0}},
   fil:[{k:"body",label:"Housing, post and base",rate:16},{k:"accent",label:"Gold trim and lettering",rate:16},
        {k:"dial",label:"Dial",rate:16},{k:"black",label:"Numerals and hands",rate:16},{k:"purge",label:"Color-change purge",rate:16}],
   // boxes and packing are not here: they are part of shipping and handling, charged on each order
@@ -405,7 +406,7 @@ const DEFAULT_COST={
 let COST=JSON.parse(JSON.stringify(DEFAULT_COST)), costSize="516";
 function mergeCost(c){
   if(!c) return;
-  ["516","440","363"].forEach(k=>{ if(c.grams&&c.grams[k]) Object.keys(COST.grams[k]).forEach(f=>{ if(typeof c.grams[k][f]==="number") COST.grams[k][f]=c.grams[k][f]; }); });
+  ["516","440","363","wall"].forEach(k=>{ if(c.grams&&c.grams[k]) Object.keys(COST.grams[k]).forEach(f=>{ if(typeof c.grams[k][f]==="number") COST.grams[k][f]=c.grams[k][f]; }); });
   (c.fil||[]).forEach(x=>COST.fil.forEach(r=>{ if(r.k===x.k&&typeof x.rate==="number") r.rate=x.rate; }));
   (c.other||[]).forEach(x=>COST.other.forEach(r=>{ if(r.k===x.k&&typeof x.v==="number") r.v=x.v; }));
   ["scrap","margin","batch"].forEach(k=>{ if(typeof c[k]==="number") COST[k]=c[k]; });
@@ -476,7 +477,7 @@ const receiptUrl=n=>"/api/admin/receipt/"+encodeURIComponent(n);
 const shotDate=n=>n.slice(0,4)+"-"+n.slice(4,6)+"-"+n.slice(6,8);
 function showErr(e){ const el=$("err"); if(!e){ el.hidden=true; return; } el.hidden=false; el.textContent=e.message||String(e); }
 const qty=o=>Math.max(1,parseInt((o.order.customer&&o.order.customer.quantity)||o.order.quantity||1,10)||1);
-const size=o=>{ const k=String(o.order.size||"516").replace(/\D/g,""); return SIZEL[k]?k:"516"; };
+const size=o=>{ const r=String(o.order.size||"516").toLowerCase(), k=r.includes("wall")?"wall":r.replace(/\D/g,""); return SIZEL[k]?k:"516"; };
 const club=o=>(o.order.customer&&o.order.customer.club)||o.order.club_name||"Untitled";
 const status=o=>(o.admin&&o.admin.status)||"new";
 const price=o=>(o.admin&&+o.admin.price)||0;
@@ -859,8 +860,8 @@ function renderCost(){
 function costOut(){
   const G=COST.grams[costSize];
   COST.fil.forEach(r=>{ const el=document.querySelector('[data-o="'+r.k+'"]'); if(el) el.textContent=money((G[r.k]||0)*r.rate/1000/(r.k==="purge"?Math.max(1,COST.batch):1)); });
-  const c=[costPer("516"),costPer("440"),costPer("363")], row=(l,f,cls)=>'<div class="r'+(cls?" "+cls:"")+'"><span>'+l+'</span>'+c.map(x=>'<b>'+f(x)+'</b>').join("")+'</div>';
-  $("costSum").innerHTML='<div class="r"><span></span><b class="note">516 mm</b><b class="note">440 mm</b><b class="note">363 mm</b></div>'+
+  const c=[costPer("516"),costPer("440"),costPer("363"),costPer("wall")], row=(l,f,cls)=>'<div class="r'+(cls?" "+cls:"")+'"><span>'+l+'</span>'+c.map(x=>'<b>'+f(x)+'</b>').join("")+'</div>';
+  $("costSum").innerHTML='<div class="r"><span></span><b class="note">516 mm</b><b class="note">440 mm</b><b class="note">363 mm</b><b class="note">Wall</b></div>'+
     row("Filament",x=>money(x.fil))+row("Everything else",x=>money(x.other))+row("Scrap allowance",x=>money(x.scrap))+
     row("Cost per clock",x=>money(x.total),"big")+row("Price at "+COST.margin+"% margin",x=>x.price==null?"–":money(x.price));
   if(ORDERS.length) renderDash();

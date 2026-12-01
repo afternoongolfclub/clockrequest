@@ -234,7 +234,7 @@ dialog.picker::backdrop{background:rgba(10,12,15,.45)}
   .cg input,.cg2 input{padding:6px 7px;font-size:12.5px}
 }
 .tot{display:grid;gap:9px}
-.tot .r{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,80px);align-items:baseline;gap:10px;font-size:14px;color:var(--ink-2)}
+.tot .r{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,72px);align-items:baseline;gap:10px;font-size:14px;color:var(--ink-2)}
 .tot .r>b{text-align:right;white-space:nowrap}
 .tot .r small{display:block;font-size:11px;font-weight:400;color:var(--muted)}
 .tot .r.hdr b{font-size:12px;color:var(--muted);font-weight:600}
@@ -244,7 +244,8 @@ dialog.picker::backdrop{background:rgba(10,12,15,.45)}
 .tot .big b{font-size:19px;font-weight:700}
 .tot b.price,.tot .price{color:var(--brass-ink);font-weight:700}
 footer.foot{border-top:1px solid var(--rule);padding-block:20px;color:var(--muted);font-size:12.5px}
-.styles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.styles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:720px){.styles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:520px){.styles .clockfig{height:150px;gap:4px}}
 .hcap{display:none}
 /* phones: three narrow cards, so the housing figure moves under the picture */
@@ -263,7 +264,8 @@ footer.foot{border-top:1px solid var(--rule);padding-block:20px;color:var(--mute
 .asmview iframe{flex:1;width:100%;border:0;display:block}
 body.asm-open{overflow:hidden}
 .zoomwrap{overflow:hidden;width:100%;border-radius:10px}
-.postpic{position:relative;height:min(68vh,620px);max-width:100%;margin:0 auto;
+/* width from the picture's own proportions (--ar), so a wide picture shrinks whole instead of being squeezed */
+.postpic{position:relative;width:min(100%,calc(min(68vh,620px)*var(--ar,0.3)));height:auto;margin:0 auto;
   transform:scale(var(--zs,1));transform-origin:50% 0;transition:transform .35s ease}
 @media (prefers-reduced-motion:reduce){.postpic{transition:none}}
 .zoomsw{display:flex;gap:4px;background:var(--sunk);border:1px solid var(--rule);border-radius:10px;padding:4px;margin:12px 0 0}
@@ -271,7 +273,7 @@ body.asm-open{overflow:hidden}
   padding:9px 10px;min-height:40px;border-radius:7px;cursor:pointer}
 .zoomsw button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
 .zoomsw button:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
-@media (max-width:900px){.postpic{height:min(60vh,520px)}}
+@media (max-width:900px){.postpic{width:min(100%,calc(min(60vh,520px)*var(--ar,0.3)))}}
 .postpic canvas{display:block;width:100%;height:100%;filter:drop-shadow(0 10px 14px rgba(0,0,0,.22))}
 .postpic svg#post{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:none!important;pointer-events:none}
 .picload{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--muted)}
@@ -341,7 +343,7 @@ body.asm-open{overflow:hidden}
     <div class="sheet">
       <section class="card">
         <div class="cardhead"><span class="step">01</span><h2>Clock</h2></div>
-        <p class="cardnote">A free-standing post clock that twist-locks together with no glue. Three heights.</p>
+        <p class="cardnote">A free-standing post clock that twist-locks together with no glue, in three heights, or the same housing made larger to hang on the wall.</p>
         <div class="styles" id="styles"></div>
       </section>
 
@@ -433,7 +435,7 @@ body.asm-open{overflow:hidden}
     <div class="costcol">
       <section class="card">
         <div class="cardhead"><h2>Per clock</h2></div>
-        <p class="cardnote">One finished post clock of each size: every printed part, the movement and packing. Your own time is not counted.</p>
+        <p class="cardnote">One finished clock of each kind: every printed part, the movement and packing. Your own time is not counted.</p>
         <div class="tot" id="costOut"></div>
       </section>
 
@@ -443,6 +445,7 @@ body.asm-open{overflow:hidden}
           <button type="button" data-k="516" aria-pressed="true">516 mm (20.3 in)</button>
           <button type="button" data-k="440" aria-pressed="false">440 mm (17.3 in)</button>
           <button type="button" data-k="363" aria-pressed="false">363 mm (14.3 in)</button>
+          <button type="button" data-k="wall" aria-pressed="false">Wall clock</button>
         </div>
         <p class="cardnote">Weights are per clock for the size picked above, worked out from the P1S plate files as a 1 mm skin plus 15% infill. When you slice a plate, replace them with what Bambu Studio reports. Prices per kilo are shared by both sizes.</p>
         <div class="costgrid" id="costFil"></div>
@@ -558,7 +561,8 @@ var SLOTS=[
 var STYLES=[
   {id:"post516", name:"Post clock · 516 mm (20.3 in)", desc:"Free-standing, 516 mm (20.3 in) tall, 103 mm (4.1 in) dial."},
   {id:"post440", name:"Post clock · 440 mm (17.3 in)", desc:"Free-standing, 440 mm (17.3 in) tall, 93 mm (3.6 in) dial."},
-  {id:"post363", name:"Post clock · 363 mm (14.3 in)", desc:"Free-standing, 363 mm (14.3 in) tall, 83 mm (3.3 in) dial."}
+  {id:"post363", name:"Post clock · 363 mm (14.3 in)", desc:"Free-standing, 363 mm (14.3 in) tall, 83 mm (3.3 in) dial."},
+  {id:"wallclock", name:"Wall clock · 229 mm (9.0 in)", desc:"The housing alone, hung on the wall. 229 × 155 mm (9.0 × 6.1 in), 126 mm (5.0 in) dial."}
 ];
 var POST_LAYOUT={id:"post", fields:["topA","dial","bottom"], labels:{topA:"Club name (arched over the dial)", dial:"Line on the dial, under the XII (optional)", bottom:"Line under the dial"}};
 var PG=null;   /* post clock front-view geometry, loaded from post_geom.json */
@@ -632,15 +636,16 @@ function styleText(el,fill){
 
 var caps={};
 function isPost(){ return true; }
-var SIZE_OF={post516:"516",post440:"440",post363:"363"};
+var SIZE_OF={post516:"516",post440:"440",post363:"363",wallclock:"wall"};
+var HEIGHT_MM={"516":516,"440":440,"363":363,"wall":228.8};   /* overall height of each clock */
 /* height of the housing (the head piece, from where it sits on the column to the top), from the part manifests */
-var HOUSING_MM={"516":187.5,"440":168.8,"363":151.9};
+var HOUSING_MM={"516":187.5,"440":168.8,"363":151.9,"wall":228.8};
 function sizeKey(){ return SIZE_OF[S.style]||"516"; }
 function renderPost(){
   var g=PG && PG[sizeKey()]; if(!g) return;
   var body=S.fil.body.hex, acc=S.fil.accent.hex, dial=S.fil.dial.hex, num=S.fil.numeral.hex;
   var v=g.view; $("post").setAttribute("viewBox",v.join(" "));
-  $("postPic").style.aspectRatio=g.px[0]+" / "+g.px[1];
+  $("postPic").style.aspectRatio=g.px[0]+" / "+g.px[1]; $("postPic").style.setProperty("--ar",(g.px[0]/g.px[1]).toFixed(4));
   $("pOver").setAttribute("transform","matrix("+g.overlay.join(" ")+")");
   paintPic(sizeKey(),[body,acc,dial,num]);
   acc=shadeHex(acc,g.gold_k);
@@ -722,7 +727,9 @@ function renderPost(){
   }
   $("postPic").style.setProperty("--zs",zs.toFixed(3));
   $("zoomWrap").classList.toggle("zoomed",!!S.zoom);
-  $("dimNote").textContent="Post clock "+mmIn(g.height)+" tall · housing "+mmIn(Math.round(HOUSING_MM[sizeKey()]||0))+" tall, "+mmIn(g.head_w)+" wide · dial Ø"+mmIn(g.dial_d);
+  $("dimNote").textContent = sizeKey()==="wall"
+    ? "Wall clock "+mmIn(g.height)+" tall, "+mmIn(g.head_w)+" wide, 42 mm (1.6 in) deep · dial Ø"+mmIn(g.dial_d)+" · hangs on one screw or two"
+    : "Post clock "+mmIn(g.height)+" tall · housing "+mmIn(Math.round(HOUSING_MM[sizeKey()]||0))+" tall, "+mmIn(g.head_w)+" wide · dial Ø"+mmIn(g.dial_d);
   $("howTo").href="assembly.html?size="+sizeKey();
 }
 /* ---------- rendered picture, recolored live ----------
@@ -777,7 +784,7 @@ function paintPic(key,cols){
   }).catch(function(){ var ld=$("picLoad"); if(ld) ld.textContent="Preview unavailable"; });
 }
 function render(){
-  var post=true;
+  var post=sizeKey()!=="wall";            /* the assembly animation is for the post clocks */
   $("howTo").classList.toggle("on",post);
   {
     renderPost(); renderChips();
@@ -860,8 +867,8 @@ function clockFig(id){
 }
 function paintCards(cols){
   var ck=cols.join(); if(ck===cardKey) return; cardKey=ck;
-  Promise.all([picData("516"),picData("440"),picData("363")]).then(function(ds){
-    var R={"516":ds[0],"440":ds[1],"363":ds[2]}, tall=picRows(ds[0]), sc=CARD_H/(tall.bot-tall.top+1);
+  Promise.all([picData("516"),picData("440"),picData("363"),picData("wall")]).then(function(ds){
+    var R={"516":ds[0],"440":ds[1],"363":ds[2],"wall":ds[3]}, tall=picRows(ds[0]), sc=CARD_H/(tall.bot-tall.top+1);
     Array.prototype.forEach.call(document.querySelectorAll(".clockfig canvas"),function(cv){
       var k=cv.getAttribute("data-k"), d=R[k], rw=picRows(d);
       cv.width=d.w; cv.height=d.h;
@@ -870,8 +877,8 @@ function paintCards(cols){
       cv.style.height=(d.h*sc).toFixed(1)+"px"; cv.style.width=(d.w*sc).toFixed(1)+"px";
       cv.style.marginTop=(-rw.top*sc).toFixed(1)+"px"; cv.style.marginBottom=(-(d.h-1-rw.bot)*sc).toFixed(1)+"px";
       /* the line spans just the housing: from the top of the clock down HOUSING_MM */
-      var pxmm=(rw.bot-rw.top+1)*sc/(+k), hm=HOUSING_MM[k]||+k*0.36;
-      var hl=cv.parentNode.querySelector(".hline"); hl.style.height=(hm*pxmm).toFixed(1)+"px"; hl.style.marginBottom=((+k-hm)*pxmm).toFixed(1)+"px";
+      var H=HEIGHT_MM[k]||+k, pxmm=(rw.bot-rw.top+1)*sc/H, hm=HOUSING_MM[k]||H*0.36;
+      var hl=cv.parentNode.querySelector(".hline"); hl.style.height=(hm*pxmm).toFixed(1)+"px"; hl.style.marginBottom=((H-hm)*pxmm).toFixed(1)+"px";
     });
   });
 }
@@ -981,7 +988,7 @@ $("pkClose").addEventListener("click",closePicker);
    one-bit mask, previews it in the accent filament, and sends it as the print file, so the preview
    and the plate come from the same pixels. */
 var CREST={mask:null,w:0,h:0,invert:false,cut:0.5,tint:{},printUrl:null,survive:{}};
-var CREST_MM={"516":18,"440":16,"363":14};          /* logo width inside the gold ring, mm */
+var CREST_MM={"516":18,"440":16,"363":14,"wall":22};          /* logo width inside the gold ring, mm */
 function crestBuild(img){
   /* always trace at 512 px: small logos are smoothed up so edges come out clean, not blocky */
   var M=512, sc=M/Math.max(img.naturalWidth||img.width||M, img.naturalHeight||img.height||M);
@@ -1339,7 +1346,7 @@ async function loadInbox(){
         '<h4>'+esc(r.club||"Untitled")+' · '+esc(String(r.qty||1))+
           (web?' <span class="src">Website</span>':'')+'</h4>'+
         '<div class="when">'+esc(when)+(web&&r.requestId?' · '+esc(r.requestId):'')+'</div><dl>'+
-        '<dt>Clock</dt><dd>'+esc(({wall:"Club clock",post516:"Post clock 516 mm (20.3 in)",post440:"Post clock 440 mm (17.3 in)",post363:"Post clock 363 mm (14.3 in)"})[r.style||"wall"]||r.style)+'</dd>'+
+        '<dt>Clock</dt><dd>'+esc(({wall:"Club clock",post516:"Post clock 516 mm (20.3 in)",post440:"Post clock 440 mm (17.3 in)",post363:"Post clock 363 mm (14.3 in)",wallclock:"Wall clock 229 mm (9.0 in)"})[r.style||"wall"]||r.style)+'</dd>'+
         '<dt>Layout</dt><dd>'+esc(r.layout||"")+'</dd>'+
         '<dt>Crown</dt><dd>'+esc(l.topA||"")+(l.topB?" / "+esc(l.topB):"")+'</dd>'+
         '<dt>Lower</dt><dd>'+esc(l.bottom||"")+'</dd>'+
@@ -1376,7 +1383,8 @@ async function loadInbox(){
 var COST={
   sizes:{"516":{label:"516 mm (20.3 in)", g:{body:388.4, accent:20.5, dial:24.5, black:1.9, purge:42.3}},
          "440":{label:"440 mm (17.3 in)", g:{body:286.9, accent:13.5, dial:20.0, black:1.7, purge:36.6}},
-         "363":{label:"363 mm (14.3 in)", g:{body:192.5, accent:8.4,  dial:16.4, black:1.5, purge:31.9}}},
+         "363":{label:"363 mm (14.3 in)", g:{body:192.5, accent:8.4,  dial:16.4, black:1.5, purge:31.9}},
+         "wall":{label:"Wall clock 229 mm (9.0 in)", g:{body:233.1, accent:7.3, dial:35.9, black:2.4, purge:28.0}}},
   fil:[{k:"body",  label:"Housing, post and base", rate:16},
        {k:"accent",label:"Gold trim and lettering", rate:16},
        {k:"dial",  label:"Dial", rate:16},
@@ -1418,10 +1426,10 @@ function costRender(){
     ? "Purge is spent per color-change layer, not per part, so "+COST.batch+" clocks a run split it "+COST.batch+" ways: "
       +((G.purge||0)/COST.batch).toFixed(0)+" g each."
     : "One clock a run carries the whole purge by itself.";
-  var cols=["516","440","363"].map(function(k){ return {k:k, c:costCalc(k)}; });
+  var cols=["516","440","363","wall"].map(function(k){ return {k:k, c:costCalc(k)}; });
   function row(lbl,fn,cls){ return '<div class="r'+(cls?" "+cls:"")+'"><span>'+lbl+'</span>'+cols.map(function(x){ return '<b>'+fn(x.c)+'</b>'; }).join("")+'</div>'; }
   $("costOut").innerHTML=
-    '<div class="r hdr"><span></span><b>516 mm<br>20.3 in</b><b>440 mm<br>17.3 in</b><b>363 mm<br>14.3 in</b></div>'+
+    '<div class="r hdr"><span></span><b>516 mm<br>20.3 in</b><b>440 mm<br>17.3 in</b><b>363 mm<br>14.3 in</b><b>Wall<br>229 mm</b></div>'+
     row("Filament",function(c){ return money(c.fil)+'<small>'+c.grams.toFixed(0)+' g</small>'; })+
     row("Everything else",function(c){ return money(c.other); })+
     row("Scrap allowance",function(c){ return money(c.scrap); })+
@@ -1478,7 +1486,7 @@ async function loadCostConfig(){
     if(Array.isArray(d.fil)) d.fil.forEach(function(x){
       COST.fil.forEach(function(r){ if(x&&r.k===x.k) r.rate=num(x.rate); });
     });
-    if(d.grams && typeof d.grams==="object") ["516","440","363"].forEach(function(k){
+    if(d.grams && typeof d.grams==="object") ["516","440","363","wall"].forEach(function(k){
       var src=d.grams[k]; if(!src) return;
       Object.keys(COST.sizes[k].g).forEach(function(f){ if(typeof src[f]==="number") COST.sizes[k].g[f]=num(src[f]); });
     });
@@ -1497,7 +1505,7 @@ $("costSave").addEventListener("click",async function(){
     await DB.doc("config/costing").set({
       updatedAt:new Date().toISOString(),
       fil:COST.fil.map(function(r){ return {k:r.k,rate:r.rate}; }),
-      grams:{"516":COST.sizes["516"].g, "440":COST.sizes["440"].g, "363":COST.sizes["363"].g},
+      grams:{"516":COST.sizes["516"].g, "440":COST.sizes["440"].g, "363":COST.sizes["363"].g, "wall":COST.sizes["wall"].g},
       other:COST.other.map(function(r){ return {k:r.k,v:r.v}; }),
       scrap:COST.scrap, margin:COST.margin, batch:COST.batch
     });
