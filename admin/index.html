@@ -81,6 +81,8 @@ label.f{display:block;font-size:12px;font-weight:600;color:var(--ink-2);margin:0
 .pill.ready{background:var(--green-wash);color:var(--green);border-color:#C3D8CC}
 .pill.delivered{background:#E6EFE9;color:var(--ok);border-color:#C3D8CC}
 .pill.cancelled{text-decoration:line-through;color:var(--muted)}
+.pill.onum{background:var(--surface);color:var(--ink);border-color:var(--rule);font-variant-numeric:tabular-nums}
+.onum-t{font:600 12px var(--ui);color:var(--brass-ink);letter-spacing:.02em;font-variant-numeric:tabular-nums}
 .pill.spec{background:#F1EEE6;color:#5E5543;border-color:#DDD6C3}
 .pill.reorder{background:#EAF2EE;color:var(--green);border-color:#C3D8CC}
 /* price list and new-order forms */
@@ -280,7 +282,7 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
 
   <section id="v-orders" role="tabpanel" aria-labelledby="t-orders" hidden>
     <div class="tools">
-      <input type="search" id="q" placeholder="Search club, contact or request" aria-label="Search orders">
+      <input type="search" id="q" placeholder="Search club, contact or order number" aria-label="Search orders">
       <div class="chips" id="chips"></div>
       <span class="sp" style="flex:1"></span>
       <button class="btn" id="newSpec" type="button">+ Spec order</button>
@@ -499,6 +501,7 @@ const club=o=>(o.order.customer&&o.order.customer.club)||o.order.club_name||"Unt
 const status=o=>(o.admin&&o.admin.status)||"new";
 const SETUP_FEE=75;                                  // one-time, first run of a new design (see /wholesale)
 const isSpec=o=>!!(o.order&&o.order.spec);
+const onum=o=>(o.admin&&o.admin.number)||"";            // order number, CC-1001…
 const isReorder=o=>!!(o.order&&o.order.reorder_of);
 // price lists: wholesale is the Costing price rounded to the nearest $5 (what /wholesale shows); retail is double
 const listPrice=(sz,mode)=>{ const c=costPer(sz); if(c.price==null) return 0; const w=Math.round(c.price/5)*5; return mode==="retail"?w*2:w; };
@@ -565,7 +568,7 @@ function renderDash(){
     '<span class="pair"><i style="height:'+(tot[i]/mx*100).toFixed(1)+'%"></i><i class="out" style="height:'+(out[i]/mx*100).toFixed(1)+'%"></i></span>'+
     '<small>'+new Date(m+"-15").toLocaleString("en-US",{month:"short"})+'</small></div>').join("");
   $("barsNote").textContent=(pays.length||BUYS.length)?"From the payments on each order and the purchases you record.":"Nothing recorded yet: payments on orders and purchases show here.";
-  const li=(o,right)=>'<li data-id="'+esc(o.id)+'"><span>'+esc(club(o))+' <span class="note">· '+esc(SIZEL[size(o)])+' × '+qty(o)+'</span></span><span class="num">'+right+'</span></li>';
+  const li=(o,right)=>'<li data-id="'+esc(o.id)+'"><span>'+(onum(o)?'<span class="onum-t">'+esc(onum(o))+'</span> ':'')+esc(club(o))+' <span class="note">· '+esc(SIZEL[size(o)])+' × '+qty(o)+'</span></span><span class="num">'+right+'</span></li>';
   $("due").innerHTML=dueSoon.length?dueSoon.slice(0,8).map(o=>li(o,(due(o)<today()?'<b style="color:var(--warn)">overdue </b>':'')+esc(due(o)))).join(""):'<li class="note" style="cursor:default">Nothing due in the next two weeks.</li>';
   const owedL=committed.filter(o=>billed(o)-paid(o)>0.005);
   $("owed").innerHTML=owedL.length?owedL.map(o=>li(o,money(billed(o)-paid(o)))).join(""):'<li class="note" style="cursor:default">Nothing outstanding.</li>';
@@ -590,12 +593,12 @@ function renderOrders(){
   $("chips").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ filter=b.dataset.f; renderOrders(); }));
   const q=query.trim().toLowerCase();
   const rows=ORDERS.filter(o=>filter==="all"||(filter==="open"?open(o):filter==="spec"?isSpec(o):status(o)===filter))
-    .filter(o=>!q||[club(o),o.id,o.order.club_name,o.order.customer&&o.order.customer.contact,o.order.customer&&o.order.customer.email].join(" ").toLowerCase().includes(q));
+    .filter(o=>!q||[club(o),o.id,onum(o),onum(o).replace(/\D/g,""),o.order.club_name,o.order.customer&&o.order.customer.contact,o.order.customer&&o.order.customer.email].join(" ").toLowerCase().includes(q));
   $("orders").innerHTML=rows.length?rows.map(o=>{
     const crest=o.files.includes("crest.png")?"crest.png":o.files.find(f=>f.startsWith("crest"));
     const th=crest?'<img alt="" loading="lazy"'+(crest==="crest.png"?'':' style="filter:none"')+' src="/api/admin/file/'+encodeURIComponent(o.id)+'/'+encodeURIComponent(crest)+'">':'<span>NO CREST</span>';
     const p=billed(o), bal=p-paid(o);
-    return '<button class="orow" type="button" data-id="'+esc(o.id)+'"><span class="thumb">'+th+'</span><span><h3>'+esc(club(o))+'</h3>'+
+    return '<button class="orow" type="button" data-id="'+esc(o.id)+'"><span class="thumb">'+th+'</span><span><h3>'+(onum(o)?'<span class="onum-t">'+esc(onum(o))+'</span> ':'')+esc(club(o))+'</h3>'+
       '<span class="meta">'+(isSpec(o)?'<b>Spec</b> · ':isReorder(o)?'Reorder · ':'')+esc(SIZEL[size(o)])+' × '+qty(o)+' · '+esc(o.order.club_name||"")+(due(o)?' · due '+esc(due(o)):'')+((o.photos||[]).length?' · '+o.photos.length+' photo'+(o.photos.length>1?'s':''):'')+'</span></span>'+
       '<span class="r"><span class="pill '+status(o)+'">'+SLABEL[status(o)]+'</span><span class="num note">'+(isSpec(o)&&!p?'spec · cost '+money(cost(o)):p?money(p)+(bal>0.005&&status(o)!=="cancelled"?' · '+money(bal)+' owed':' · paid'):'no quote')+'</span></span></button>';
   }).join(""):'<div class="empty">No orders here.</div>';
@@ -636,7 +639,7 @@ function renderOrder(){
   const o=CUR.o, a=CUR.admin, od=o.order, cu=od.customer||{}, fl=od.filaments||{};
   const q=qty(o), c=costPer(size(o)), cst=c.total*q, pr=+a.price||0, sh=+a.ship||0, p=pr+sh, pd=(a.payments||[]).reduce((s,x)=>s+(+x.amount||0),0);
   $("dTitle").textContent=club(o);
-  $("dPill").innerHTML='<span class="pill '+esc(a.status||"new")+'">'+SLABEL[a.status||"new"]+'</span>'+
+  $("dPill").innerHTML=(onum(o)?'<span class="pill onum">'+esc(onum(o))+'</span> ':'')+'<span class="pill '+esc(a.status||"new")+'">'+SLABEL[a.status||"new"]+'</span>'+
     (isSpec(o)?' <span class="pill spec">Spec</span>':isReorder(o)?' <span class="pill reorder">Reorder</span>':'');
   const swatch=t=>{ const m=/#[0-9A-Fa-f]{6}/.exec(t||""); return (m?'<span class="sw" style="background:'+m[0]+'"></span>':'')+esc(String(t||"").replace(/#[0-9A-Fa-f]{6}/,"").trim()||"–"); };
   const ams=od.ams||[];
@@ -675,7 +678,8 @@ function renderOrder(){
       '<dt>Phone</dt><dd>'+(cu.phone?esc(cu.phone)+' · <a href="tel:'+esc(cu.phone.replace(/[^\d+]/g,""))+'">call</a>':'–')+'</dd>'+
       '<dt>Quantity</dt><dd>'+q+'</dd><dt>Needed by</dt><dd>'+esc(cu.needed_by||"–")+'</dd>'+
       (cu.notes?'<dt>Their notes</dt><dd>'+esc(cu.notes)+'</dd>':'')+
-      '<dt>Received</dt><dd>'+esc(received(o))+' · '+esc(o.id)+'</dd></dl></div>'+
+      '<dt>Order number</dt><dd>'+(onum(o)?'<b>'+esc(onum(o))+'</b>':'assigned when the list next loads')+'</dd>'+
+      '<dt>Received</dt><dd>'+esc(received(o))+' · request '+esc(o.id)+'</dd></dl></div>'+
 
     '<div class="card"><h2>The clock</h2><dl class="kv">'+
       '<dt>Size</dt><dd>'+(size(o)==="wall"?"":"Post clock ")+esc(SIZEL[size(o)])+'</dd>'+

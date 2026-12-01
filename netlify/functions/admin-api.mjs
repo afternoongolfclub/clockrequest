@@ -5,6 +5,7 @@
  *   requests/<id>/order.json     what the club asked for (written by submission-created)
  *   requests/<id>/admin.json     the shop's side: status, quote, payments, notes, promised date
  *   config/costing.json          filament, parts and margin settings
+ *   config/counter.json          the next order number (orders are CC-1001, CC-1002, …; the number lives in admin.json)
  *   books/purchases.json         what the shop has bought: filament, parts, packaging, tools
  *   books/receipts/<file>        receipt photos and PDFs, named after their purchase
  *   requests/<id>/photos/<file>  photos of the finished clock
@@ -46,6 +47,10 @@ const SIZES = ['516', '440', '363', 'wall'];
 const SIZE_LABEL = { 516: 'Post clock · 516 mm (20.3 in)', 440: 'Post clock · 440 mm (17.3 in)', 363: 'Post clock · 363 mm (14.3 in)',
   wall: 'Wall clock · 229 mm (9.0 in)' };
 const PRICING = ['wholesale', 'retail', 'custom', 'none'];
+
+const COUNTER = 'config/counter.json';
+const FIRST_NUMBER = 1001;
+const fmtNumber = (n) => `CC-${n}`;
 
 const PURCHASES = 'books/purchases.json';
 const CATS = ['filament', 'parts', 'packaging', 'tools', 'maintenance', 'shipping', 'other'];
@@ -179,6 +184,7 @@ function cleanAdmin(b, prev) {
   const history = Array.isArray(prev?.history) ? prev.history.slice(-50) : [];
   if (!prev || prev.status !== status) history.push({ at: new Date().toISOString(), status });
   return {
+    ...(prev?.number ? { number: prev.number } : {}),   // order number: set once by the shop, never by the page
     status,
     price: num(b.price),
     pricing: PRICING.includes(b.pricing) ? b.pricing : (prev?.pricing || 'custom'),   // which price list the quote came from
@@ -211,6 +217,33 @@ function cleanPurchase(b, id) {
 }
 const purchaseList = (d) => (d && Array.isArray(d.purchases) ? d.purchases : []);
 
+// --- order numbers ---------------------------------------------------------------------------
+// One counter file, advanced with GitHub's sha check so two saves can't hand out the same number.
+async function takeNumbers(count, floor = 0) {
+  let first = 0;
+  await updateJSON(COUNTER, (d) => {
+    first = Math.max(FIRST_NUMBER, +(d && d.next) || 0, floor + 1);
+    return { next: first + count, note: 'Next Club Clocks order number. Order numbers live in requests/<id>/admin.json.' };
+  }, `Order numbers ${fmtNumber(first)}${count > 1 ? '…' : ''}`);
+  return Array.from({ length: count }, (_, i) => fmtNumber(first + i));
+}
+const numberOf = (a) => +(String((a && a.number) || '').replace(/\D/g, '')) || 0;
+
+// orders filed before numbers existed (or by the order form) get theirs the first time the list loads, oldest first
+async function numberUnnumbered(rows) {
+  const todo = rows.filter((r) => !numberOf(r.admin)).sort((a, b) => String(a.order.received || a.id).localeCompare(String(b.order.received || b.id)));
+  if (!todo.length) return;
+  const floor = Math.max(0, ...rows.map((r) => numberOf(r.admin)));
+  const nums = await takeNumbers(todo.length, floor);
+  for (const [i, r] of todo.entries()) {
+    const next = await updateJSON(`requests/${r.id}/admin.json`, (d) => (numberOf(d) ? d : {
+      ...(d || { status: 'new', price: 0, ship: 0, promised: '', payments: [], notes: '', history: [{ at: new Date().toISOString(), status: 'new' }] }),
+      number: nums[i],
+    }), `Order ${nums[i]}: ${r.id}`);
+    r.admin = next;
+  }
+}
+
 // --- orders made in the shop: duplicates (reorders) and spec orders --------------------------
 const hex = (t) => (/#[0-9A-Fa-f]{6}/.exec(t || '') || [''])[0].toUpperCase();
 
@@ -227,7 +260,7 @@ function shopBrief(order, id, why) {
     crest: order.crest || '', ams: order.ams || [], printer: order.printer || 'p1s' };
   return [
     'Build the print files for this custom post clock order.', '',
-    `REQUEST ${id}`,
+    `REQUEST ${id}${order.order_number ? ` · ORDER ${order.order_number}` : ''}`,
     `- ${why}`,
     `- Filed in the private repo afternoongolfclub/clock-pipeline at requests/${id}/ (order.json${order.crest ? ', crest' : ''}, this brief).`,
     `- Run: python3 order_build.py requests/${id}/order.json`, '',
@@ -296,7 +329,10 @@ async function createOrder(req, b) {
   order.request_id = id;
   order.received = new Date().toISOString();
   if (order.crest && !crestFiles.some(([n]) => n === order.crest)) order.crest = crestFiles[0] ? crestFiles[0][0] : '';
+  const [number] = await takeNumbers(1);
+  order.order_number = number;
   const admin = {
+    number,
     status: 'new', price: 0, ship: 0, pricing: spec ? 'none' : 'wholesale', setup: false,
     promised: '', payments: [], notes: '', history: [{ at: new Date().toISOString(), status: 'new' }], updatedAt: new Date().toISOString(),
   };
@@ -338,7 +374,9 @@ async function listOrders() {
     }
     return order && { id: o.id, files: o.files.filter((f) => FILE.test(f)), photos: (o.photos || []).sort(), order, admin };
   }));
-  return rows.filter(Boolean).sort((a, b) => String(b.order.received || b.id).localeCompare(String(a.order.received || a.id)));
+  const out = rows.filter(Boolean);
+  await numberUnnumbered(out);
+  return out.sort((a, b) => String(b.order.received || b.id).localeCompare(String(a.order.received || a.id)));
 }
 
 export default async (req) => {

@@ -55,6 +55,25 @@ async function put(token, path, bytes, message) {
   if (!res.ok) throw new Error(`GitHub ${res.status} on ${path}: ${(await res.text()).slice(0, 200)}`);
 }
 
+// Order numbers (CC-1001, …): one counter file in the repo, advanced with GitHub's sha check so two
+// requests arriving together can't get the same number. The number is kept in requests/<id>/admin.json.
+async function takeNumber(token, fetchImpl) {
+  const url = `https://api.github.com/repos/${REPO}/contents/config/counter.json`;
+  const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'clockrequest-netlify' };
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const r = await fetchImpl(url, { headers });
+    let next = 1001, sha;
+    if (r.ok) { const j = await r.json(); sha = j.sha; try { next = Math.max(1001, +JSON.parse(Buffer.from(j.content, 'base64').toString('utf8')).next || 0); } catch {} }
+    else if (r.status !== 404) throw new Error(`counter ${r.status}`);
+    const body = { next: next + 1, note: 'Next Club Clocks order number. Order numbers live in requests/<id>/admin.json.' };
+    const w = await fetchImpl(url, { method: 'PUT', headers, body: JSON.stringify({ message: `Order number CC-${next}`, ...(sha ? { sha } : {}),
+      content: Buffer.from(JSON.stringify(body, null, 1) + '\n').toString('base64') }) });
+    if (w.ok) return `CC-${next}`;
+    if (w.status !== 409 && w.status !== 422) throw new Error(`counter ${w.status}`);
+  }
+  throw new Error('counter busy');
+}
+
 export async function fileRequest(payload, token, fetchImpl = fetch) {
   const data = payload.data || {};
   if ((payload.form_name || data['form-name']) !== 'clock-request') return { skipped: 'other form' };
@@ -104,7 +123,15 @@ export async function fileRequest(payload, token, fetchImpl = fetch) {
   if (data.build_brief) files.push([`${dir}/brief.txt`, Buffer.from(String(data.build_brief))]);
 
   for (const [path, bytes] of files) await put(token, path, bytes, `Request ${id}: ${club}`);
-  return { filed: files.map(([p]) => p) };
+  // its order number; if this fails the shop admin numbers it the next time the order list loads
+  let number = null;
+  try {
+    number = await takeNumber(token, fetchImpl);
+    const now = new Date().toISOString();
+    const admin = { number, status: 'new', price: 0, ship: 0, promised: '', payments: [], notes: '', history: [{ at: now, status: 'new' }], updatedAt: now };
+    await put(token, `${dir}/admin.json`, Buffer.from(JSON.stringify(admin, null, 1) + '\n'), `Order ${number}: ${id}`);
+  } catch (e) { console.error(`order number: ${e.message}`); }
+  return { filed: files.map(([p]) => p), number };
 }
 
 export const handler = async (event) => {
