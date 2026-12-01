@@ -127,3 +127,61 @@ export async function clubPrices(club) {
   }
   return { prices: out, setupFee: Math.round(+(w && w.setupFee) || 75), customFee: 15 };
 }
+
+// --- sales team ----------------------------------------------------------------------------------
+// config/team.json: the shop's sales reps. Each signs in at /sales with a code the shop sets; only its
+// hash is kept. The browser holds `ccrep=<id>.<hash>` (HttpOnly). Turning a rep off, or changing the
+// code, signs them out everywhere.
+export const TEAM_PATH = 'config/team.json';
+export const LOCATIONS_PATH = 'config/locations.json';
+export const REP_ID = /^r[a-z0-9]{4,20}$/;
+const REP_SALT = '::clubclocks-rep';
+export const repHash = (id, code) => createHash('sha256').update(`${id}:${String(code).trim()}${REP_SALT}`).digest('hex');
+export async function getTeam() { return ((await readJSON(TEAM_PATH)).data || { reps: [] }).reps || []; }
+export async function repFromCookie(req) {
+  const m = /(?:^|;\s*)ccrep=(r[a-z0-9]{4,20})\.([0-9a-f]{64})(?:;|$)/.exec(req.headers.get('cookie') || '');
+  if (!m) return null;
+  const rep = (await getTeam()).find((r) => r.id === m[1]);
+  return rep && rep.active !== false && rep.codeHash && rep.codeHash === m[2] ? rep : null;
+}
+export async function getLocations() { return ((await readJSON(LOCATIONS_PATH)).data || { locations: [] }).locations || []; }
+
+// --- wholesale sheets (books/wholesale_sheets.json), saved one at a time so the shop and reps never overwrite each other
+export const SHEETS_PATH = 'books/wholesale_sheets.json';
+// rep: null for the shop (any sheet), or the rep saving (only their own sheets)
+export async function saveSheet(sheet, rep) {
+  const raw = JSON.stringify(sheet);
+  if (raw.length > 30000) throw Object.assign(new Error('This sheet is too big to save'), { status: 413 });
+  let out;
+  await updateJSON(SHEETS_PATH, (d) => {
+    const list = (d && Array.isArray(d.sheets)) ? d.sheets : [];
+    const was = list.find((x) => x.id === sheet.id);
+    if (rep && was && was.rep !== rep.id) throw Object.assign(new Error('That sheet belongs to someone else'), { status: 403 });
+    out = { ...JSON.parse(raw), id: sheet.id, updatedAt: new Date().toISOString(),
+      rep: rep ? rep.id : (was ? was.rep || '' : (REP_ID.test(sheet.rep || '') ? sheet.rep : '')), repName: rep ? rep.name : (was ? was.repName || '' : '') };
+    if (!rep && sheet.rep !== undefined && sheet.rep !== out.rep) out.rep = REP_ID.test(sheet.rep || '') ? sheet.rep : '';
+    if (list.length >= 400 && !was) throw Object.assign(new Error('Too many saved sheets'), { status: 409 });
+    return { sheets: [...list.filter((x) => x.id !== sheet.id), out] };
+  }, `Wholesale sheet ${sheet.id}${rep ? ' (' + rep.name + ')' : ''}`);
+  return out;
+}
+export async function deleteSheet(id, rep) {
+  await updateJSON(SHEETS_PATH, (d) => {
+    const list = (d && Array.isArray(d.sheets)) ? d.sheets : [];
+    const was = list.find((x) => x.id === id);
+    if (rep && was && was.rep !== rep.id) throw Object.assign(new Error('That sheet belongs to someone else'), { status: 403 });
+    return { sheets: list.filter((x) => x.id !== id) };
+  }, `Wholesale sheet ${id} deleted`);
+}
+
+// a saved design, copied from an order's lettering, colors and crest
+export async function designFromOrder(id) {
+  const { data: o } = await readJSON(`requests/${id}/order.json`);
+  if (!o || !o.size) return null;
+  const crest = o.crest === 'crest.png' ? `requests/${id}/crest.png` : '';
+  const crestOriginal = o.crest && o.crest !== 'crest.png' ? `requests/${id}/${o.crest}` : '';
+  return { id, name: `${o.club_name || 'Design'} · ${o.size === 'wall' ? 'wall clock' : o.size + ' mm'}`, size: o.size,
+    club_name: o.club_name || '', dial_text: o.dial_text || '', lower_line: o.lower_line || '', filaments: o.filaments || {}, ams: o.ams || [],
+    crest, crestOriginal, fromOrder: id, createdAt: new Date().toISOString() };
+}
+

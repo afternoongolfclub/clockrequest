@@ -263,7 +263,7 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
     <img src="/logo-mark.svg" alt="">
     <div><h1>Club Clocks</h1><small>Shop · orders and business</small></div>
     <span class="sp"></span>
-    <a class="btn" href="/admin/sheet.html">Wholesale sheet</a>
+    <a class="btn" href="/sheet.html">Wholesale sheet</a>
     <a class="btn" href="/" target="_blank" rel="noopener">Order site</a>
   </div>
   <nav class="tabs" role="tablist" aria-label="Sections">
@@ -282,7 +282,7 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
   <section id="v-dash" role="tabpanel" aria-labelledby="t-dash">
     <div class="kpis" id="kpis"></div>
     <div class="card" style="margin-bottom:14px">
-      <h2>Build queue</h2>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Build queue</h2><div class="chips" id="qLoc" style="margin:0"></div></div>
       <ul class="list" id="queue"></ul>
       <p class="note" style="margin:6px 0 0">Approved orders (a customer accepting a quote lands here) and what's printing, oldest approval first.</p>
     </div>
@@ -432,6 +432,7 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
           <div><label class="f" for="cePhone">Phone</label><input id="cePhone" maxlength="40"></div>
           <div class="wide"><label class="f" for="ceEmail">Email</label><input id="ceEmail" type="email" maxlength="120"></div>
           <div class="wide"><label class="f" for="ceWelcome">Welcome line on their page (optional)</label><input id="ceWelcome" maxlength="400"></div>
+          <div class="wide"><label class="f" for="ceRep">Sales rep (sees this club and its orders on their Sales page)</label><select id="ceRep"></select></div>
           <div class="wide"><label class="f" for="ceCode">Access code <span class="note" id="ceCodeState"></span></label>
             <input id="ceCode" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Type a new code, then press Save now"></div>
         </div>
@@ -454,6 +455,22 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
   </section>
 
   <section id="v-set" role="tabpanel" aria-labelledby="t-set" hidden>
+    <div class="grid2" style="align-items:start;margin-bottom:14px">
+      <div class="card" id="teamCard">
+        <h2>Sales team</h2>
+        <p class="note" style="margin:-4px 0 10px">Each rep signs in at clocks.afternoongolfclub.com/sales with their own code. They see their orders and status, make club pages and wholesale sheets, and never see your costs, other reps' work, or the admin.</p>
+        <div id="teamList"></div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
+          <button class="btn" id="teamAdd" type="button">+ Add a rep</button><button class="btn primary" id="teamSave" type="button">Save team</button><span class="note" id="teamMsg"></span>
+        </div>
+      </div>
+      <div class="card" id="locCard">
+        <h2>Print locations</h2>
+        <p class="note" style="margin:-4px 0 10px">Where orders get printed. Assign each order on its sheet; the build queue filters by location.</p>
+        <div id="locList"></div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button class="btn" id="locAdd" type="button">+ Add a location</button><span class="note" id="locMsg"></span></div>
+      </div>
+    </div>
     <div class="card" style="margin-bottom:14px">
       <h2>Out of office</h2>
       <p class="note" style="margin:-4px 0 10px">While this is on, the order site, the wholesale page and every quote and invoice show your message, so customers know production is delayed. It switches itself off after the "back on" date.</p>
@@ -623,7 +640,9 @@ const isReorder=o=>!!(o.order&&o.order.reorder_of);
 // price lists: wholesale is the Costing price rounded to the nearest $5 (what /wholesale shows); retail is double
 let WHOLESALE=null;    // the published price list (config/wholesale_prices.json); null until first refresh
 const costingList=sz=>{ const c=costPer(sz); return c.price==null?0:Math.round(c.price/5)*5; };   // Costing price rounded to $5
-let CLUBS=[];          // club pages (Clubs tab); a club can have its own prices
+let CLUBS=[], TEAM=[], LOCS=[];   // sales reps; print locations
+const repName=id=>{ const r=TEAM.find(x=>x.id===id); return r?r.name:''; };
+const locName=id=>{ const l=LOCS.find(x=>x.id===id); return l?l.name:''; };          // club pages (Clubs tab); a club can have its own prices
 const clubOf=o=>o&&o.order&&o.order.club_portal?CLUBS.find(c=>c.slug===o.order.club_portal)||null:null;
 const listPrice=(sz,mode,o)=>{ const cp=clubOf(o), own=cp&&cp.prices&&cp.prices[sz];
   if(own&&+own.ws>0) return mode==="retail"?(+own.rt||own.ws*2):+own.ws;
@@ -649,8 +668,9 @@ const received=o=>String(o.order.received||"").slice(0,10)||o.id.slice(0,4)+"-"+
 async function load(){
   showErr(null);
   try{
-    const [o,c,b,w,st,cl]=await Promise.all([api("orders"),api("costing"),api("purchases"),api("wholesale").catch(()=>({})),api("settings").catch(()=>({})),api("clubs").catch(()=>({}))]);
-    CLUBS=cl.clubs||[]; ORDERS=o.orders||[]; BUYS=b.purchases||[]; mergeCost(c.costing); WHOLESALE=w.wholesale||null;
+    const [o,c,b,w,st,cl,tm,lc]=await Promise.all([api("orders"),api("costing"),api("purchases"),api("wholesale").catch(()=>({})),api("settings").catch(()=>({})),api("clubs").catch(()=>({})),
+      api("team").catch(()=>({})),api("locations").catch(()=>({}))]);
+    CLUBS=cl.clubs||[]; TEAM=tm.reps||[]; LOCS=lc.locations||[]; ORDERS=o.orders||[]; BUYS=b.purchases||[]; mergeCost(c.costing); WHOLESALE=w.wholesale||null;
     if(st.settings){ SETTINGS=st.settings; fillSettings(); }
     renderAll();
   }catch(e){ showErr(e); $("orders").innerHTML='<div class="empty">Orders could not be loaded.</div>'; }
@@ -659,6 +679,7 @@ function renderAll(){ if(!EDIT&&!BDIRTY) bForm(); renderDash(); renderOrders(); 
 const spent=(pre)=>BUYS.filter(b=>String(b.date).startsWith(pre)).reduce((s,b)=>s+(+b.amount||0),0);
 
 /* ---------- dashboard ---------- */
+let QLOC="all";
 function renderDash(){
   const now=new Date(), ym=today().slice(0,7), y=now.getFullYear()+"";
   const live=ORDERS.filter(o=>status(o)!=="cancelled");
@@ -703,8 +724,13 @@ function renderDash(){
   $("owed").innerHTML=owedL.length?owedL.map(o=>li(o,money(billed(o)-paid(o)))).join(""):'<li class="note" style="cursor:default">Nothing outstanding.</li>';
   // build queue: printing first, then approved by when they were approved
   const approvedAt=o=>{ const h=((o.admin&&o.admin.history)||[]).filter(x=>x.status==="approved"); return h.length?h[h.length-1].at:received(o); };
-  const queue=ORDERS.filter(o=>["approved","printing"].includes(status(o))).sort((a,b)=>(status(a)==="printing"?0:1)-(status(b)==="printing"?0:1)||String(approvedAt(a)).localeCompare(String(approvedAt(b))));
-  $("queue").innerHTML=queue.length?queue.map((o,i)=>li(o,(status(o)==="printing"?'<span class="pill printing">Printing</span>':'#'+(i+1-queue.filter(x=>status(x)==="printing").length)+' · approved '+esc(String(approvedAt(o)).slice(0,10)))+(due(o)?' · due '+esc(due(o)):''))).join(""):'<li class="note" style="cursor:default">Nothing waiting to build.</li>';
+  const inQ=ORDERS.filter(o=>["approved","printing"].includes(status(o)));
+  const qlocs=[["all","All"]].concat(LOCS.filter(l=>l.active!==false||inQ.some(o=>o.admin&&o.admin.location===l.id)).map(l=>[l.id,l.name])).concat(LOCS.length?[["none","Not assigned"]]:[]);
+  const inLoc=o=>QLOC==="all"||(QLOC==="none"?!(o.admin&&o.admin.location):(o.admin&&o.admin.location)===QLOC);
+  $("qLoc").innerHTML=LOCS.length?qlocs.map(x=>'<button type="button" data-l="'+esc(x[0])+'" aria-pressed="'+(QLOC===x[0])+'">'+esc(x[1])+' '+inQ.filter(o=>x[0]==="all"||(x[0]==="none"?!(o.admin&&o.admin.location):(o.admin&&o.admin.location)===x[0])).length+'</button>').join(""):"";
+  $("qLoc").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ QLOC=b.dataset.l; renderDash(); }));
+  const queue=inQ.filter(inLoc).sort((a,b)=>(status(a)==="printing"?0:1)-(status(b)==="printing"?0:1)||String(approvedAt(a)).localeCompare(String(approvedAt(b))));
+  $("queue").innerHTML=queue.length?queue.map((o,i)=>li(o,(QLOC==="all"&&LOCS.length?'<span class="note">'+esc(locName(o.admin&&o.admin.location)||"not assigned")+'</span> · ':'')+(status(o)==="printing"?'<span class="pill printing">Printing</span>':'#'+(i+1-queue.filter(x=>status(x)==="printing").length)+' · approved '+esc(String(approvedAt(o)).slice(0,10)))+(due(o)?' · due '+esc(due(o)):''))).join(""):'<li class="note" style="cursor:default">Nothing waiting to build'+(QLOC!=="all"?' here':'')+'.</li>';
   document.querySelectorAll("#due [data-id],#owed [data-id],#queue [data-id]").forEach(l=>l.addEventListener("click",()=>openOrder(l.dataset.id)));
   // filament
   const used={body:0,accent:0,dial:0,black:0,purge:0};
@@ -732,7 +758,7 @@ function renderOrders(){
     const th=crest?'<img alt="" loading="lazy"'+(crest==="crest.png"?'':' style="filter:none"')+' src="/api/admin/file/'+encodeURIComponent(o.id)+'/'+encodeURIComponent(crest)+'">':'<span>NO CREST</span>';
     const p=billed(o), bal=p-paid(o);
     return '<button class="orow" type="button" data-id="'+esc(o.id)+'"><span class="thumb">'+th+'</span><span><h3>'+(onum(o)?'<span class="onum-t">'+esc(onum(o))+'</span> ':'')+esc(club(o))+'</h3>'+
-      '<span class="meta">'+(isSpec(o)?'<b>Spec</b> · ':isReorder(o)?'Reorder · ':'')+esc(SIZEL[size(o)])+' × '+qty(o)+' · '+esc(o.order.club_name||"")+(due(o)?' · due '+esc(due(o)):'')+((o.photos||[]).length?' · '+o.photos.length+' photo'+(o.photos.length>1?'s':''):'')+'</span></span>'+
+      '<span class="meta">'+(isSpec(o)?'<b>Spec</b> · ':isReorder(o)?'Reorder · ':'')+esc(SIZEL[size(o)])+' × '+qty(o)+' · '+esc(o.order.club_name||"")+(due(o)?' · due '+esc(due(o)):'')+((o.photos||[]).length?' · '+o.photos.length+' photo'+(o.photos.length>1?'s':''):'')+(o.admin&&locName(o.admin.location)?' · 🖨 '+esc(locName(o.admin.location)):'')+(o.admin&&repName(o.admin.rep)?' · '+esc(repName(o.admin.rep)):'')+'</span></span>'+
       '<span class="r"><span class="pill '+status(o)+'">'+SLABEL[status(o)]+'</span><span class="num note">'+(isSpec(o)&&!p?'spec · cost '+money(cost(o)):p?money(p)+(bal>0.005&&status(o)!=="cancelled"?' · '+money(bal)+' owed':' · paid'):'no quote')+'</span></span></button>';
   }).join(""):'<div class="empty">No orders here.</div>';
   $("orders").querySelectorAll(".orow").forEach(b=>b.addEventListener("click",()=>openOrder(b.dataset.id)));
@@ -808,6 +834,9 @@ function renderOrder(){
       '<div><label class="f" for="dPrice">Quoted price for the clocks ($)</label><input id="dPrice" type="number" min="0" step="0.01" inputmode="decimal" value="'+(pr||"")+'"'+(a.pricing==="custom"?'':' readonly')+' placeholder="'+(listPrice(size(o),"wholesale",o)?(listPrice(size(o),"wholesale",o)*q).toFixed(2):"")+'"></div>'+
       '<div><label class="f" for="dShip">Shipping and handling ($)</label><input id="dShip" type="number" min="0" step="0.01" inputmode="decimal" value="'+(sh||"")+'" placeholder="By quantity and destination"></div>'+
       '<div><label class="f" for="dPromised">Promised by</label><input id="dPromised" type="date" value="'+esc(a.promised||cu.needed_by||"")+'"></div></div>'+
+      '<div class="two">'+
+      '<div><label class="f" for="dLoc">Print location</label><select id="dLoc"><option value="">Not assigned</option>'+LOCS.filter(l=>l.active!==false||l.id===a.location).map(l=>'<option value="'+esc(l.id)+'"'+(a.location===l.id?' selected':'')+'>'+esc(l.name)+'</option>').join("")+'</select></div>'+
+      '<div><label class="f" for="dRep">Sales rep</label><select id="dRep"><option value="">None (house)</option>'+TEAM.filter(r=>r.active!==false||r.id===a.rep).map(r=>'<option value="'+esc(r.id)+'"'+(a.rep===r.id?' selected':'')+'>'+esc(r.name)+'</option>').join("")+'</select></div></div>'+
       '<div class="money"><div><b>'+(p?money(p):"–")+'</b><span>'+(sh?"quoted, incl. "+money(sh)+" S&amp;H":"quoted")+'</span></div><div><b>'+money(pd)+'</b><span>paid</span></div>'+
       '<div><b style="color:'+(p-pd>0.005?"var(--warn)":"var(--ok)")+'">'+(p?money(Math.max(0,p-pd)):"–")+'</b><span>still owed</span></div>'+
       '<div><b>'+(pr?money(pr-cst):"–")+'</b><span>profit · cost '+money(cst)+'</span></div></div>'+
@@ -829,7 +858,7 @@ function renderOrder(){
       '<dt>Phone</dt><dd>'+(cu.phone?esc(cu.phone)+' · <a href="tel:'+esc(cu.phone.replace(/[^\d+]/g,""))+'">call</a>':'–')+'</dd>'+
       '<dt>Quantity</dt><dd>'+q+'</dd><dt>Needed by</dt><dd>'+esc(cu.needed_by||"–")+'</dd>'+
       (cu.notes?'<dt>Their notes</dt><dd>'+esc(cu.notes)+'</dd>':'')+
-      '<dt>Wholesale</dt><dd><a href="/admin/sheet.html?'+new URLSearchParams({club:cu.club||od.club_name||"",contact:cu.contact||"",email:cu.email||""}).toString()+'">Make a wholesale sheet for them</a></dd>'+
+      '<dt>Wholesale</dt><dd><a href="/sheet.html?'+new URLSearchParams({club:cu.club||od.club_name||"",contact:cu.contact||"",email:cu.email||""}).toString()+'">Make a wholesale sheet for them</a></dd>'+
       '<dt>Order number</dt><dd>'+(onum(o)?'<b>'+esc(onum(o))+'</b>':'assigned when the list next loads')+'</dd>'+
       '<dt>Received</dt><dd>'+esc(received(o))+' · request '+esc(o.id)+'</dd></dl></div>'+
 
@@ -900,6 +929,8 @@ function renderOrder(){
   $("dNewQuote").addEventListener("click",()=>docEditor("quote"));
   $("dNewInv").addEventListener("click",()=>docEditor("invoice"));
   $("dPromised").addEventListener("change",e=>{ a.promised=e.target.value; dirty(); });
+  $("dLoc").addEventListener("change",e=>{ a.location=e.target.value; dirty(); });
+  $("dRep").addEventListener("change",e=>{ a.rep=e.target.value; dirty(); });
   $("dNotes").addEventListener("input",e=>{ a.notes=e.target.value; dirty(); });
   $("dCopy").addEventListener("click",()=>{ navigator.clipboard.writeText(CUR.brief).then(()=>$("dCopied").textContent="Copied.",()=>$("dCopied").textContent="Copy was blocked: open Show the brief and copy it."); });
 }
@@ -1042,7 +1073,7 @@ async function saveSettings(auto){
 }
 $("setSave").addEventListener("click",()=>saveSettings());
 const SET_AUTO=autoSaver(()=>saveSettings(true),1500);
-["input","change"].forEach(ev=>$("v-set").addEventListener(ev,e=>{ if(e.target.matches("input,textarea,select")){ $("setMsg").textContent="Saving soon…"; SET_AUTO.kick(); } }));
+["input","change"].forEach(ev=>$("v-set").addEventListener(ev,e=>{ if(e.target.closest("#teamCard,#locCard")) return; if(e.target.matches("input,textarea,select")){ $("setMsg").textContent="Saving soon…"; SET_AUTO.kick(); } }));
 
 /* ---------- new orders made here: duplicate (reorder) and spec ---------- */
 const localStamp=()=>{ const n=new Date(); return ymd(n).replace(/-/g,"")+"-"+pad(n.getHours())+pad(n.getMinutes())+pad(n.getSeconds()); };
@@ -1322,7 +1353,7 @@ function renderClubs(){ renderClubList();
 }
 function renderClubList(){
   $("clubList").innerHTML=CLUBS.length?CLUBS.map(c=>'<li data-slug="'+esc(c.slug)+'"><span><b>'+esc(c.name)+'</b><br><span class="note">/club/'+esc(c.slug)+' · '+
-    (c.designs||[]).length+' design'+((c.designs||[]).length===1?'':'s')+' · '+(c.orders||[]).length+' order'+((c.orders||[]).length===1?'':'s')+'</span></span>'+
+    (c.designs||[]).length+' design'+((c.designs||[]).length===1?'':'s')+' · '+(c.orders||[]).length+' order'+((c.orders||[]).length===1?'':'s')+(repName(c.rep)?' · '+esc(repName(c.rep)):'')+'</span></span>'+
     '<span>'+(c.active===false?'<span class="pill cancelled">Off</span>':c.hasCode?'<span class="pill delivered">Live</span>':'<span class="pill new">Needs a code</span>')+'</span></li>').join(""):'<li class="empty" style="cursor:default">No club pages yet.</li>';
   $("clubList").querySelectorAll("li[data-slug]").forEach(li=>li.addEventListener("click",()=>CLUB_AUTO.flush().then(()=>openClub(li.dataset.slug))));
 }
@@ -1333,6 +1364,7 @@ function fillClub(c){
   $("ceName").value=c.name||""; $("ceContact").value=c.contact||""; $("cePhone").value=c.phone||""; $("ceEmail").value=c.email||"";
   $("ceWelcome").value=c.welcome||""; $("ceNotes").value=c.notes||""; $("ceCode").value="";
   $("ceCodeState").textContent=c.hasCode?"· set "+String(c.codeSetAt||"").slice(0,10)+" (type a new one to change it; everyone signed in is signed out)":"· not set yet: the page stays closed until you set one";
+  $("ceRep").innerHTML='<option value="">None (house)</option>'+TEAM.filter(r=>r.active!==false||r.id===c.rep).map(r=>'<option value="'+esc(r.id)+'"'+(c.rep===r.id?' selected':'')+'>'+esc(r.name)+'</option>').join("");
   $("ceWaive").checked=!!c.setupWaived; $("ceActive").checked=c.active!==false;
   $("cePrices").innerHTML=["516","440","363","wall"].map(k=>{ const own=(c.prices||{})[k]||{}, pub=listPrice(k,"wholesale");
     return '<div><label class="f" for="cep_'+k+'">'+esc(SIZEL[k])+'</label><input id="cep_'+k+'" type="number" min="0" step="1" inputmode="numeric" value="'+(own.ws||"")+'" placeholder="'+(pub?"$"+pub+" (list)":"")+'"></div>'; }).join("");
@@ -1364,7 +1396,7 @@ async function saveClub(withCode){
   try{
     const r=await api("clubs/"+CLUB.slug,{method:"PUT",body:JSON.stringify({name:$("ceName").value.trim(),contact:$("ceContact").value.trim(),phone:$("cePhone").value.trim(),
       email:$("ceEmail").value.trim(),welcome:$("ceWelcome").value.trim(),notes:$("ceNotes").value,code:code||null,prices,setupWaived:$("ceWaive").checked,
-      active:$("ceActive").checked,designs:(CLUB.designs||[]).map(d=>({id:d.id,name:d.name}))})});
+      active:$("ceActive").checked,rep:$("ceRep").value,designs:(CLUB.designs||[]).map(d=>({id:d.id,name:d.name}))})});
     if(code) NEWCODE=code;
     CLUBS=CLUBS.map(c=>c.slug===r.club.slug?r.club:c);
     if(withCode){ fillClub(r.club); renderClubs(); }
@@ -1395,15 +1427,70 @@ $("cNewBtn").addEventListener("click",async()=>{
   $("cNewBtn").disabled=false;
 });
 
+/* ---------- sales team ---------- */
+let TCODES={};   // codes typed this visit, by rep id (or temp id); sent once, never stored here
+const SITEURL=()=>"https://"+((SETTINGS.business&&SETTINGS.business.site)||"clocks.afternoongolfclub.com").replace(/^https?:\/\//,"").replace(/\/$/,"");
+function drawTeam(){
+  $("teamList").innerHTML=TEAM.length?TEAM.map((r,i)=>{ const k=r.id||r._tmp, code=TCODES[k]||"";
+    const msg="Hi "+String(r.name||"").split(" ")[0]+", here's your Club Clocks sales login: "+SITEURL()+"/sales ."+(code?" Your code is "+code+".":" Use the code I gave you.")+" You can see your orders, make club order pages and wholesale sheets there. – "+((SETTINGS.business&&SETTINGS.business.owner)||"");
+    const ios=/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent);
+    return '<div class="trow" style="border:1px solid var(--rule-soft);border-radius:10px;padding:10px 12px;margin-bottom:8px'+(r.active===false?';opacity:.6':'')+'">'+
+      '<div class="two"><div><label class="f" for="tn'+i+'">Name</label><input id="tn'+i+'" data-i="'+i+'" data-k="name" value="'+esc(r.name)+'" maxlength="80"></div>'+
+      '<div><label class="f" for="tp'+i+'">Phone</label><input id="tp'+i+'" data-i="'+i+'" data-k="phone" value="'+esc(r.phone||"")+'" maxlength="40"></div>'+
+      '<div><label class="f" for="te'+i+'">Email</label><input id="te'+i+'" data-i="'+i+'" data-k="email" type="email" value="'+esc(r.email||"")+'" maxlength="120"></div>'+
+      '<div><label class="f" for="tc'+i+'">Login code '+(r.hasCode?'<span class="note">· set '+esc(String(r.codeSetAt||"").slice(0,10))+'</span>':'<span class="note" style="color:var(--warn)">· not set</span>')+'</label>'+
+        '<input id="tc'+i+'" data-i="'+i+'" data-k="code" value="'+esc(code)+'" maxlength="40" autocomplete="off" spellcheck="false" placeholder="'+(r.hasCode?'Type to change it':'At least 6 characters')+'"></div></div>'+
+      '<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><label class="chk" style="margin:0"><input type="checkbox" data-i="'+i+'" data-k="active"'+(r.active!==false?' checked':'')+'> Can sign in</label>'+
+      '<span style="flex:1"></span>'+(r.id&&(r.hasCode||code)?'<a class="btn" href="sms:'+esc(r.phone||"")+(ios?'&':'?')+'body='+encodeURIComponent(msg)+'">Text login</a><a class="btn" href="mailto:'+esc(r.email||"")+'?subject='+encodeURIComponent("Your Club Clocks sales login")+'&body='+encodeURIComponent(msg)+'">Email login</a>':'')+
+      '</div></div>'; }).join(""):'<p class="note">No reps yet.</p>';
+  $("teamList").querySelectorAll("[data-k]").forEach(el=>el.addEventListener(el.type==="checkbox"?"change":"input",()=>{
+    const r=TEAM[+el.dataset.i], k=el.dataset.k;
+    if(k==="code") TCODES[r.id||r._tmp]=el.value.trim(); else if(k==="active") r.active=el.checked; else r[k]=el.value;
+    $("teamMsg").textContent="Press Save team to keep changes."; }));
+}
+$("teamAdd").addEventListener("click",()=>{ TEAM.push({_tmp:"t"+Date.now(),name:"",email:"",phone:"",active:true}); drawTeam(); $("tn"+(TEAM.length-1)).focus(); });
+$("teamSave").addEventListener("click",async()=>{
+  $("teamSave").disabled=true; $("teamMsg").textContent="Saving…";
+  try{ const sent=Object.assign({},TCODES);
+    const r=await api("team",{method:"PUT",body:JSON.stringify({reps:TEAM.filter(x=>String(x.name||"").trim()),codes:sent})});
+    // keep typed codes (for the Text/Email login message) under the reps' real ids
+    const next={}; TEAM.filter(x=>String(x.name||"").trim()).forEach((x,i)=>{ const k=x.id||x._tmp, n=r.reps[i]; if(n&&sent[k]) next[n.id]=sent[k]; });
+    TEAM=r.reps; TCODES=next; drawTeam(); renderClubs(); $("teamMsg").textContent="Saved."+(Object.keys(next).length?" New codes work now; send each rep their login.":"");
+  }catch(e){ $("teamMsg").textContent="Not saved: "+e.message; }
+  $("teamSave").disabled=false;
+});
+
+/* ---------- print locations (autosave) ---------- */
+function drawLocs(){
+  $("locList").innerHTML=LOCS.length?LOCS.map((l,i)=>'<div style="border:1px solid var(--rule-soft);border-radius:10px;padding:10px 12px;margin-bottom:8px'+(l.active===false?';opacity:.6':'')+'">'+
+    '<div class="two"><div><label class="f" for="ln'+i+'">Name</label><input id="ln'+i+'" data-i="'+i+'" data-k="name" value="'+esc(l.name)+'" maxlength="60" placeholder="e.g. Home shop"></div>'+
+    '<div><label class="f" for="lp'+i+'">Printers</label><input id="lp'+i+'" data-i="'+i+'" data-k="printers" value="'+esc(l.printers||"")+'" maxlength="120" placeholder="e.g. P1S with AMS"></div></div>'+
+    '<label class="f" for="la'+i+'">Address or notes</label><input id="la'+i+'" data-i="'+i+'" data-k="address" value="'+esc(l.address||"")+'" maxlength="200">'+
+    '<label class="chk" style="margin:8px 0 0"><input type="checkbox" data-i="'+i+'" data-k="active"'+(l.active!==false?' checked':'')+'> In use '+
+    '<span class="note">· '+ORDERS.filter(o=>open(o)&&o.admin&&o.admin.location===l.id).length+' open orders</span></label></div>').join(""):'<p class="note">No locations yet.</p>';
+  $("locList").querySelectorAll("[data-k]").forEach(el=>el.addEventListener(el.type==="checkbox"?"change":"input",()=>{
+    const l=LOCS[+el.dataset.i]; l[el.dataset.k]=el.type==="checkbox"?el.checked:el.value; $("locMsg").textContent="Saving soon…"; LOC_AUTO.kick(); }));
+}
+async function saveLocs(){
+  try{ const r=await api("locations",{method:"PUT",body:JSON.stringify({locations:LOCS.filter(l=>String(l.name||"").trim())})});
+    LOCS.filter(l=>String(l.name||"").trim()).forEach((l,i)=>{ if(r.locations[i]) l.id=r.locations[i].id; });   // new ones get their ids
+    if(!$("locList").contains(document.activeElement)) drawLocs();
+    $("locMsg").textContent="All changes saved."; renderDash(); }
+  catch(e){ $("locMsg").textContent="Not saved: "+e.message; }
+}
+const LOC_AUTO=autoSaver(saveLocs,1200);
+$("locAdd").addEventListener("click",()=>{ LOCS.push({name:"",address:"",printers:"",active:true}); drawLocs(); $("ln"+(LOCS.length-1)).focus(); });
+
 /* ---------- tabs ---------- */
 function show(v){
   if(v==="clubs") renderClubs();
+  if(v==="set"){ drawTeam(); drawLocs(); }
   ["dash","orders","buy","clubs","cost","set"].forEach(x=>{ $("v-"+x).hidden=x!==v; $("t-"+x).setAttribute("aria-selected",x===v); });
 }
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>show(b.dataset.v)));
 window.addEventListener("beforeunload",e=>{ if(DIRTY||BDIRTY){ e.preventDefault(); e.returnValue=""; } });
 // leaving the tab or app: save anything still waiting
-document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") [ORDER_AUTO,SET_AUTO,COST_AUTO,CLUB_AUTO].forEach(x=>x.flush()); });
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") [ORDER_AUTO,SET_AUTO,COST_AUTO,CLUB_AUTO,LOC_AUTO].forEach(x=>x.flush()); });
 
 load();
 }

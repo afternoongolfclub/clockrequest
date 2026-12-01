@@ -171,7 +171,8 @@ export async function fileRequest(payload, token, fetchImpl = fetch) {
   try {
     number = await takeNumber(token, fetchImpl);
     const now = new Date().toISOString();
-    const admin = { number, status: 'new', price: 0, ship: 0, promised: '', payments: [], notes: '', history: [{ at: now, status: 'new' }], updatedAt: now };
+    const admin = { number, status: 'new', price: 0, ship: 0, promised: '', payments: [], notes: '', history: [{ at: now, status: 'new' }], updatedAt: now,
+      ...(portal && portal.rep ? { rep: portal.rep } : {}) };
     await put(token, `${dir}/admin.json`, Buffer.from(JSON.stringify(admin, null, 1) + '\n'), `Order ${number}: ${id}`);
   } catch (e) { console.error(`order number: ${e.message}`); }
   return { filed: files.map(([p]) => p), number };

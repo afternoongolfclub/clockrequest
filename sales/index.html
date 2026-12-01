@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sales · Club Clocks</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#1E4A3A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap">
+<style>
+/* The sales team's page: their orders and status, their clubs' order pages, their wholesale sheets. */
+:root{--green:#1E4A3A;--green-2:#2B5E4B;--brass:#C2A458;--brass-ink:#7A6A2E;--wash:#F6F1E2;--cream:#F5F0E3;--paper:#fff;--bg:#F3F1EA;
+  --ink:#1C2620;--ink-2:#3E4A43;--muted:#66716A;--rule:#DCD8CB;--soft:#ECE9DF;--bad:#A3392B;--ok:#2F6B3F;
+  --ui:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--display:'Source Serif 4',Georgia,serif}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--ui);-webkit-font-smoothing:antialiased}
+.top{background:var(--green);color:var(--cream);padding:16px 28px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.top img{height:40px;display:block}.top .who{margin-left:auto;font-size:13.5px;color:#CFDCD4;display:flex;gap:12px;align-items:center}
+.top .who b{color:#fff}
+.top button{background:none;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:8px;padding:5px 10px;font:600 12.5px var(--ui);cursor:pointer}
+nav{display:flex;gap:4px;padding:0 28px;background:var(--green);overflow-x:auto}
+nav button{background:none;border:0;color:#CFDCD4;font:600 14px var(--ui);padding:10px 14px 12px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav button[aria-selected="true"]{color:#fff;border-color:var(--brass)}
+main{max-width:1100px;margin:0 auto;padding:24px 28px 60px}
+@media (max-width:640px){.top,nav{padding-left:16px;padding-right:16px}main{padding:18px 14px 50px}}
+h1{font:600 24px/1.2 var(--display);color:var(--green);margin:0 0 4px}
+h2{font:600 19px/1.25 var(--display);color:var(--green);margin:0 0 8px}
+.sub{color:var(--muted);font-size:13.5px;margin:0 0 16px}
+.card{background:var(--paper);border:1px solid var(--rule);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+@media (max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:var(--paper);border:1px solid var(--rule);border-radius:12px;padding:14px 16px}
+.stat b{display:block;font:700 26px/1.1 var(--ui);color:var(--green)}.stat span{font-size:12.5px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--soft);vertical-align:top}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--rule)}
+td.n{text-align:right;white-space:nowrap}
+td a{color:var(--green);font-weight:600}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:#EEF2EF;color:var(--green);white-space:nowrap}
+.pill.new{background:var(--wash);color:var(--brass-ink)}.pill.quoted{background:#EEF0F6;color:#3C4D7A}.pill.printing{background:#E8F0EC}
+.pill.ready{background:#DDEEE3;color:var(--ok)}.pill.delivered{background:#E9ECEA;color:var(--ink-2)}.pill.cancelled{background:#F6E7E4;color:var(--bad)}
+.muted{color:var(--muted)}.small{font-size:12.5px}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.filters button{border:1px solid var(--rule);background:var(--paper);border-radius:999px;padding:4px 12px;font:600 12.5px var(--ui);color:var(--ink-2);cursor:pointer}
+.filters button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:700 14px var(--ui);padding:9px 14px;border-radius:9px;border:1px solid var(--rule);background:var(--paper);color:var(--green);text-decoration:none;cursor:pointer}
+.btn.primary{background:var(--green);border-color:var(--green);color:var(--cream)}.btn.primary:hover{background:var(--green-2)}
+.btn:disabled{opacity:.6;cursor:default}
+label.f{display:block;font-size:12px;font-weight:600;color:var(--ink-2);margin:10px 0 4px}
+input,textarea,select{width:100%;font:inherit;font-size:14.5px;padding:9px 11px;border:1px solid var(--rule);border-radius:8px;background:#FBFAF6;color:var(--ink)}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(30,74,58,.13)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;align-items:start}
+@media (max-width:860px){.grid2{grid-template-columns:1fr}}
+.form2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.form2 .wide{grid-column:1/-1}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--soft);cursor:pointer}
+.list li:hover{background:#FAF8F2}.list li.on{background:var(--wash)}
+.note{font-size:12.5px;color:var(--muted)}
+.msg{font-size:13px;color:var(--muted)}
+.prices{display:flex;gap:8px;flex-wrap:wrap}.prices span{background:var(--wash);border-radius:8px;padding:5px 10px;font-size:13px}
+.gate{max-width:380px;margin:60px auto;text-align:center}
+.gate input{text-align:center;font:600 18px var(--ui);letter-spacing:.06em;padding:13px}
+.gate .btn{width:100%;margin-top:10px;padding:12px}
+.err{color:var(--bad);font-size:13.5px;min-height:1.3em;margin-top:8px}
+.empty{color:var(--muted);text-align:center;padding:18px;border:1px dashed var(--rule);border-radius:10px;font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="top">
+  <img src="/logo-light.svg" alt="Club Clocks by Afternoon Golf Club">
+  <div class="who" id="who" hidden><span>Signed in as <b id="repName"></b></span><button id="signout" type="button">Sign out</button></div>
+</header>
+<nav id="nav" hidden role="tablist">
+  <button role="tab" data-v="orders" aria-selected="true">My orders</button>
+  <button role="tab" data-v="clubs" aria-selected="false">Clubs</button>
+  <button role="tab" data-v="sheets" aria-selected="false">Wholesale sheets</button>
+</nav>
+
+<form class="gate" id="gate" hidden autocomplete="off">
+  <h1>Club Clocks sales</h1>
+  <p class="sub">Sign in with your sales code.</p>
+  <label for="code" style="position:absolute;left:-9999px">Sales code</label>
+  <input id="code" type="password" required placeholder="Sales code" spellcheck="false" autocapitalize="characters">
+  <button class="btn primary" id="gateBtn" type="submit">Sign in</button>
+  <div class="err" id="gateErr" role="alert"></div>
+</form>
+
+<main id="app" hidden>
+  <!-- orders -->
+  <section id="v-orders">
+    <h1>My orders</h1>
+    <p class="sub">Orders credited to you and orders placed through your clubs' pages. Status updates as the shop works on them.</p>
+    <div class="stats" id="stats"></div>
+    <div class="card">
+      <div class="filters" id="oFilt">
+        <button type="button" data-f="open" aria-pressed="true">Open</button><button type="button" data-f="ready" aria-pressed="false">Ready</button>
+        <button type="button" data-f="delivered" aria-pressed="false">Delivered</button><button type="button" data-f="all" aria-pressed="false">All</button>
+      </div>
+      <div id="orders"><p class="msg">Loading…</p></div>
+    </div>
+  </section>
+
+  <!-- clubs -->
+  <section id="v-clubs" hidden>
+    <h1>Clubs</h1>
+    <p class="sub">Give each club its own order page: their crest and designs saved, their wholesale prices shown, opened with a code you set.</p>
+    <div class="grid2">
+      <div class="card">
+        <h2>Your club pages</h2>
+        <ul class="list" id="clubList"></ul>
+        <div style="border-top:1px solid var(--soft);margin-top:10px;padding-top:4px">
+          <label class="f" for="nName">New club page</label><input id="nName" maxlength="80" placeholder="Club name">
+          <div class="form2"><div><label class="f" for="nContact">Contact</label><input id="nContact" maxlength="80"></div>
+            <div><label class="f" for="nPhone">Phone</label><input id="nPhone" maxlength="40"></div>
+            <div class="wide"><label class="f" for="nEmail">Email</label><input id="nEmail" type="email" maxlength="120"></div>
+            <div class="wide"><label class="f" for="nCode">Club code (they'll use it to open their page)</label><input id="nCode" maxlength="40" autocomplete="off" spellcheck="false"></div>
+            <div class="wide"><label class="f" for="nFrom">Start with designs from your orders (optional)</label><select id="nFrom" multiple size="3"></select></div></div>
+          <div style="display:flex;gap:10px;align-items:center;margin-top:12px"><button class="btn primary" id="nBtn" type="button">Make the club page</button><span class="msg" id="nMsg"></span></div>
+        </div>
+      </div>
+      <div class="card" id="ed" hidden>
+        <h2 id="edTitle"></h2>
+        <p class="note" style="margin:-4px 0 6px"><a id="edLink" target="_blank" rel="noopener"></a></p>
+        <div class="form2">
+          <div class="wide"><label class="f" for="eName">Club name</label><input id="eName" maxlength="80"></div>
+          <div><label class="f" for="eContact">Contact</label><input id="eContact" maxlength="80"></div>
+          <div><label class="f" for="ePhone">Phone</label><input id="ePhone" maxlength="40"></div>
+          <div class="wide"><label class="f" for="eEmail">Email</label><input id="eEmail" type="email" maxlength="120"></div>
+          <div class="wide"><label class="f" for="eWelcome">Welcome line on their page (optional)</label><input id="eWelcome" maxlength="400"></div>
+          <div class="wide"><label class="f" for="eCode">Club code <span class="note" id="eCodeState"></span></label>
+            <input id="eCode" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Type a new code, then press Set code"></div>
+        </div>
+        <label class="f">Their prices</label><div class="prices" id="ePrices"></div>
+        <p class="note" style="margin:6px 0 0">Club prices and setup waivers are set by the shop.</p>
+        <label class="f" style="margin-top:14px">Saved designs</label>
+        <ul class="list" id="eDesigns"></ul>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><select id="eAddFrom" style="flex:1;min-width:180px"></select><button class="btn" id="eAdd" type="button">Save design from order</button></div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap">
+          <button class="btn primary" id="eCodeBtn" type="button">Set code</button><span id="eShare"></span><span class="msg" id="eMsg"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- sheets -->
+  <section id="v-sheets" hidden>
+    <h1>Wholesale sheets</h1>
+    <p class="sub">A one-page price sheet made for a customer, with a QR code to their club page. Save it as a PDF to send or print.</p>
+    <div class="card">
+      <a class="btn primary" href="/sheet.html?team=1">Make a new sheet</a>
+      <ul class="list" id="sheetList" style="margin-top:12px"></ul>
+    </div>
+  </section>
+</main>
+
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=n=>"$"+Number(n||0).toLocaleString("en-US",{maximumFractionDigits:0});
+const SIZEL={"516":"516 mm post","440":"440 mm post","363":"363 mm post","wall":"Wall clock"};
+const STATUS={new:"Received",quoted:"Quote sent",approved:"Approved",printing:"Printing",ready:"Ready",delivered:"Delivered",cancelled:"Cancelled"};
+const OPEN=["new","quoted","approved","printing"];
+let ME=null, ORDERS=[], CLUBS=[], SHEETS=[], CLUB=null, NEWCODE="", FILT="open";
+async function api(path,opt){
+  const r=await fetch("/api/sales/"+path,Object.assign({headers:{"content-type":"application/json"},credentials:"same-origin"},opt||{}));
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401&&path!=="login"){ showGate(); throw new Error("Signed out"); }
+  if(!r.ok) throw new Error(j.error||("Error "+r.status)); return j;
+}
+function showGate(){ $("gate").hidden=false; $("app").hidden=true; $("nav").hidden=true; $("who").hidden=true; $("code").focus(); }
+$("gate").addEventListener("submit",async e=>{
+  e.preventDefault(); $("gateErr").textContent=""; $("gateBtn").disabled=true;
+  try{ await api("login",{method:"POST",body:JSON.stringify({code:$("code").value})}); $("code").value=""; start(); }
+  catch(err){ $("gateErr").textContent=err.message; }
+  $("gateBtn").disabled=false;
+});
+$("signout").addEventListener("click",()=>api("logout",{method:"POST"}).then(()=>location.reload()));
+document.querySelectorAll("#nav button").forEach(b=>b.addEventListener("click",()=>show(b.dataset.v)));
+function show(v){
+  document.querySelectorAll("#nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===v?"true":"false"));
+  ["orders","clubs","sheets"].forEach(k=>$("v-"+k).hidden=k!==v);
+  try{ history.replaceState(null,"","#"+v); }catch(e){}
+}
+
+async function start(){
+  try{ ME=await api("me"); }catch(e){ return; }
+  $("gate").hidden=true; $("app").hidden=false; $("nav").hidden=false; $("who").hidden=false; $("repName").textContent=ME.rep.name;
+  show(["orders","clubs","sheets"].includes(location.hash.slice(1))?location.hash.slice(1):"orders");
+  const [o,c,s]=await Promise.all([api("orders").catch(e=>({error:e.message})),api("clubs").catch(()=>({clubs:[]})),api("sheets").catch(()=>({sheets:[]}))]);
+  if(o.error){ $("orders").innerHTML='<p class="msg">'+esc(o.error)+'</p>'; } else ORDERS=o.orders||[];
+  CLUBS=c.clubs||[]; SHEETS=s.sheets||[];
+  drawOrders(); drawClubs(); drawSheets();
+}
+
+/* ---------- orders ---------- */
+const total=o=>o.price?o.price+(o.ship||0):0;
+function drawOrders(){
+  const yr=String(new Date().getFullYear()), open=ORDERS.filter(o=>OPEN.includes(o.status));
+  const sold=ORDERS.filter(o=>o.status!=="cancelled"&&o.received.startsWith(yr));
+  $("stats").innerHTML=[[open.length,"Open orders"],[ORDERS.filter(o=>o.status==="ready").length,"Ready to go"],
+    [sold.reduce((s,o)=>s+o.qty,0),"Clocks ordered in "+yr],[money(sold.reduce((s,o)=>s+total(o),0)),"Quoted value in "+yr]]
+    .map(x=>'<div class="stat"><b>'+x[0]+'</b><span>'+esc(x[1])+'</span></div>').join("");
+  const rows=ORDERS.filter(o=>FILT==="all"||(FILT==="open"?OPEN.includes(o.status):o.status===FILT));
+  $("orders").innerHTML=!ORDERS.length?'<div class="empty">No orders yet. Orders from your clubs\' pages, and orders the shop credits to you, show up here.</div>':
+    !rows.length?'<div class="empty">Nothing here.</div>':
+    '<div style="overflow-x:auto"><table><thead><tr><th>Order</th><th>Club</th><th>Clock</th><th class="n">Qty</th><th>Status</th><th>Promised</th><th class="n">Total</th><th></th></tr></thead><tbody>'+
+    rows.map(o=>{ const docs=[]; if(o.quote) docs.push('<a href="'+esc(o.quote.url)+'" target="_blank" rel="noopener">Quote '+esc(o.quote.no)+'</a>'+(o.quote.status==="accepted"?' <span class="small muted">accepted</span>':''));
+      if(o.invoice) docs.push('<a href="'+esc(o.invoice.url)+'" target="_blank" rel="noopener">Invoice '+esc(o.invoice.no)+'</a>');
+      return '<tr><td><b>'+esc(o.number||"–")+'</b><div class="small muted">'+esc(o.received)+'</div></td><td>'+esc(o.club)+(o.contact?'<div class="small muted">'+esc(o.contact)+'</div>':'')+'</td>'+
+        '<td>'+esc(SIZEL[o.size]||o.size)+'<div class="small muted">'+esc(o.lettering)+'</div></td><td class="n">'+o.qty+'</td>'+
+        '<td><span class="pill '+esc(o.status)+'">'+esc(STATUS[o.status]||o.status)+'</span>'+(o.location?'<div class="small muted">Printing at '+esc(o.location)+'</div>':'')+'</td>'+
+        '<td>'+esc(o.promised||"–")+'</td><td class="n">'+(total(o)?money(total(o)):'<span class="muted">–</span>')+(o.paid&&total(o)?'<div class="small muted">'+(o.paid>=total(o)?'Paid':money(o.paid)+' paid')+'</div>':'')+'</td>'+
+        '<td>'+docs.join("<br>")+'</td></tr>'; }).join("")+'</tbody></table></div>';
+}
+document.querySelectorAll("#oFilt button").forEach(b=>b.addEventListener("click",()=>{ FILT=b.dataset.f;
+  document.querySelectorAll("#oFilt button").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false")); drawOrders(); }));
+
+/* ---------- clubs ---------- */
+const SITE=()=>"https://"+String((ME.business&&ME.business.site)||"clocks.afternoongolfclub.com").replace(/^https?:\/\//,"").replace(/\/$/,"");
+const clubUrl=c=>SITE()+"/club/"+c.slug;
+const orderOpts=()=>ORDERS.filter(o=>!o.spec).map(o=>'<option value="'+esc(o.id)+'">'+esc((o.number?o.number+" · ":"")+o.club+" · "+(SIZEL[o.size]||o.size))+'</option>').join("");
+function drawClubs(){
+  $("clubList").innerHTML=CLUBS.length?CLUBS.map(c=>'<li data-slug="'+esc(c.slug)+'"'+(CLUB&&CLUB.slug===c.slug?' class="on"':'')+'><span><b>'+esc(c.name)+'</b><br><span class="note">/club/'+esc(c.slug)+' · '+
+    (c.designs||[]).length+' designs</span></span>'+(c.active===false?'<span class="pill cancelled">Off</span>':c.hasCode?'<span class="pill ready">Live</span>':'<span class="pill new">Needs a code</span>')+'</li>').join(""):
+    '<li class="empty" style="cursor:default">No club pages yet. Make your first one below.</li>';
+  $("clubList").querySelectorAll("li[data-slug]").forEach(li=>li.addEventListener("click",()=>openClub(li.dataset.slug)));
+  $("nFrom").innerHTML=orderOpts(); $("eAddFrom").innerHTML='<option value="">Pick one of your orders…</option>'+orderOpts();
+}
+function openClub(slug){ NEWCODE=""; CLUB=JSON.parse(JSON.stringify(CLUBS.find(c=>c.slug===slug))); fillClub(); drawClubs(); }
+function fillClub(){
+  const c=CLUB; $("ed").hidden=false; $("eMsg").textContent="";
+  $("edTitle").textContent=c.name; $("edLink").href=clubUrl(c); $("edLink").textContent=clubUrl(c).replace("https://","");
+  $("eName").value=c.name; $("eContact").value=c.contact||""; $("ePhone").value=c.phone||""; $("eEmail").value=c.email||""; $("eWelcome").value=c.welcome||""; $("eCode").value="";
+  $("eCodeState").textContent=c.hasCode?"· set "+String(c.codeSetAt||"").slice(0,10):"· not set: the page stays closed until you set one";
+  const p=(c.pricing&&c.pricing.prices)||{};
+  $("ePrices").innerHTML=Object.keys(p).map(k=>'<span>'+esc(SIZEL[k])+' <b>'+money(p[k].ws)+'</b></span>').join("")+
+    '<span>Setup '+(c.setupWaived?'<b>waived</b>':'<b>'+money(c.pricing&&c.pricing.setupFee)+'</b>')+'</span>';
+  drawDesigns(); drawShare();
+}
+function drawDesigns(){
+  const ds=CLUB.designs||[];
+  $("eDesigns").innerHTML=ds.length?ds.map((d,i)=>'<li style="cursor:default"><span style="flex:1;min-width:0"><input class="dn" data-i="'+i+'" value="'+esc(d.name)+'" maxlength="80"><span class="note">'+esc(SIZEL[d.size]||d.size)+' · '+esc(d.club_name||"")+'</span></span><button class="btn" type="button" data-rm="'+i+'">Remove</button></li>').join(""):
+    '<li class="empty" style="cursor:default">No saved designs yet. They\'re added when the club orders from its page.</li>';
+  $("eDesigns").querySelectorAll(".dn").forEach(el=>el.addEventListener("input",()=>{ CLUB.designs[+el.dataset.i].name=el.value; kick(); }));
+  $("eDesigns").querySelectorAll("[data-rm]").forEach(b=>b.addEventListener("click",()=>{ CLUB.designs.splice(+b.dataset.rm,1); drawDesigns(); kick(); }));
+}
+function drawShare(){
+  const c=CLUB, first=String(c.contact||"").trim().split(/\s+/)[0];
+  const text=(first?"Hi "+first+", ":"Hi, ")+"here's your "+c.name+" order page for Club Clocks: "+clubUrl(c)+" . Your crest and designs are saved there, so you can reorder anytime, and your wholesale pricing is on the page."+
+    (NEWCODE?" Your code is "+NEWCODE+".":" Use the code I gave you to open it.")+" "+(ME.rep.name||"");
+  const ios=/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent);
+  $("eShare").innerHTML=c.hasCode&&c.active!==false?'<a class="btn" href="sms:'+esc(c.phone||"")+(ios?"&":"?")+'body='+encodeURIComponent(text)+'">Text</a> '+
+    '<a class="btn" href="mailto:'+esc(c.email||"")+'?subject='+encodeURIComponent(c.name+" · your Club Clocks order page")+'&body='+encodeURIComponent(text)+'">Email</a> '+
+    '<button class="btn" type="button" id="eCopy">Copy link</button> <a class="btn" href="/sheet.html?team=1&'+new URLSearchParams({club:c.name,contact:c.contact||"",email:c.email||""})+'">Wholesale sheet</a>':'';
+  const cp=$("eCopy"); if(cp) cp.addEventListener("click",()=>navigator.clipboard.writeText(clubUrl(c)).then(()=>{ $("eMsg").textContent="Link copied."; }));
+}
+// autosave the club a moment after typing stops; a new code saves only with Set code
+let T=null, BUSY=false, AGAIN=false;
+function kick(){ $("eMsg").textContent="Saving soon…"; clearTimeout(T); T=setTimeout(()=>saveClub(false),1200); }
+async function saveClub(withCode){
+  if(!CLUB) return; if(BUSY){ AGAIN=true; return; } BUSY=true; clearTimeout(T); T=null;
+  const code=withCode?$("eCode").value.trim():"", me=CLUB.slug;
+  $("eMsg").textContent="Saving…";
+  try{
+    const r=await api("clubs/"+me,{method:"PUT",body:JSON.stringify({name:$("eName").value.trim(),contact:$("eContact").value.trim(),phone:$("ePhone").value.trim(),
+      email:$("eEmail").value.trim(),welcome:$("eWelcome").value.trim(),code:code||null,designs:(CLUB.designs||[]).map(d=>({id:d.id,name:d.name}))})});
+    CLUBS=CLUBS.map(c=>c.slug===me?r.club:c);
+    if(code){ NEWCODE=code; CLUB=JSON.parse(JSON.stringify(r.club)); fillClub(); $("eMsg").textContent="Code set. Send it with the link."; }
+    else if(CLUB&&CLUB.slug===me){ Object.assign(CLUB,{name:r.club.name,contact:r.club.contact,email:r.club.email,phone:r.club.phone}); $("edTitle").textContent=r.club.name; drawShare();
+      $("eMsg").textContent="All changes saved."+($("eCode").value.trim()?" Press Set code to set the new code.":""); }
+    drawClubs();
+  }catch(e){ $("eMsg").textContent="Not saved: "+e.message; }
+  BUSY=false; if(AGAIN){ AGAIN=false; saveClub(false); }
+}
+["eName","eContact","ePhone","eEmail","eWelcome"].forEach(id=>$(id).addEventListener("input",kick));
+$("eCode").addEventListener("input",()=>{ $("eMsg").textContent=$("eCode").value.trim()?"Press Set code to set the new code.":""; });
+$("eCodeBtn").addEventListener("click",()=>{ if(!$("eCode").value.trim()){ $("eCode").focus(); return; } saveClub(true); });
+$("eAdd").addEventListener("click",async()=>{ const id=$("eAddFrom").value; if(!id) return; $("eMsg").textContent="Saving the design…";
+  try{ const r=await api("clubs/"+CLUB.slug+"/designs",{method:"POST",body:JSON.stringify({fromOrder:id})}); CLUBS=CLUBS.map(c=>c.slug===r.club.slug?r.club:c); CLUB=JSON.parse(JSON.stringify(r.club)); fillClub(); $("eMsg").textContent="Design saved."; }
+  catch(e){ $("eMsg").textContent="Not saved: "+e.message; } });
+$("nBtn").addEventListener("click",async()=>{
+  const name=$("nName").value.trim(); if(!name){ $("nName").focus(); return; }
+  $("nBtn").disabled=true; $("nMsg").textContent="Making it…";
+  try{ const code=$("nCode").value.trim();
+    const r=await api("clubs",{method:"POST",body:JSON.stringify({name,contact:$("nContact").value.trim(),phone:$("nPhone").value.trim(),email:$("nEmail").value.trim(),code,
+      fromOrders:[...$("nFrom").selectedOptions].map(o=>o.value)})});
+    CLUBS=CLUBS.concat([r.club]).sort((a,b)=>a.name.localeCompare(b.name)); ["nName","nContact","nPhone","nEmail","nCode"].forEach(id=>$(id).value=""); $("nMsg").textContent="";
+    openClub(r.club.slug); NEWCODE=code; drawShare(); $("eMsg").textContent=code?"Made. Send them the link and code.":"Made. Set a code, then send them the link.";
+  }catch(e){ $("nMsg").textContent=e.message; }
+  $("nBtn").disabled=false;
+});
+
+/* ---------- sheets ---------- */
+function drawSheets(){
+  $("sheetList").innerHTML=SHEETS.length?SHEETS.slice().sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).map(s=>
+    '<li onclick="location.href=\'/sheet.html?team=1&sheet='+encodeURIComponent(s.id)+'\'"><span><b>'+esc(s.customer||"Untitled")+'</b><br><span class="note">'+esc(s.contact||"")+(s.contact?' · ':'')+'saved '+esc(String(s.updatedAt||"").slice(0,10))+'</span></span><span class="btn">Open</span></li>').join(""):
+    '<li class="empty" style="cursor:default">No sheets yet.</li>';
+}
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden"&&T) saveClub(false); });
+
+start();
+})();
+</script>
+</body>
+</html>

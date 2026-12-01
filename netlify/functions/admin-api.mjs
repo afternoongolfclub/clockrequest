@@ -42,7 +42,8 @@
  *   GET  /api/admin/file/<id>/photos/<name>          a photo
  */
 import { randomBytes } from 'node:crypto';
-import { getSettings, cleanSettings, cleanLines, totals, SETTINGS_PATH, SLUG, clubHash } from '../lib/shop.mjs';
+import { getSettings, cleanSettings, cleanLines, totals, SETTINGS_PATH, SLUG, clubHash, designFromOrder, saveSheet, deleteSheet, SHEETS_PATH,
+  TEAM_PATH, LOCATIONS_PATH, REP_ID, repHash, getTeam, getLocations } from '../lib/shop.mjs';
 
 
 const REPO = process.env.CLOCK_PIPELINE_REPO || 'afternoongolfclub/clock-pipeline';
@@ -205,6 +206,8 @@ function cleanAdmin(b, prev) {
     setup: !!b.setup,                 // first-run setup fee included in the price
     ship: num(b.ship),               // shipping and handling charged on top, set per order by quantity and destination
     promised: str(b.promised, 10),
+    rep: REP_ID.test(b.rep || '') ? b.rep : '',          // the sales rep this order counts for
+    location: /^l[a-z0-9]{4,20}$/.test(b.location || '') ? b.location : '',   // where it gets printed
     payments: (Array.isArray(b.payments) ? b.payments : []).slice(0, 50).map((p) => ({
       date: str(p.date, 10), amount: num(p.amount), method: str(p.method, 20), note: str(p.note, 200),
     })).filter((p) => p.amount),
@@ -436,17 +439,6 @@ function clubOut(c) {
   const { codeHash, ...rest } = c;
   return { ...rest, hasCode: !!codeHash };
 }
-// a saved design, copied from an order's lettering, colors and crest
-async function designFromOrder(id) {
-  const { data: o } = await readJSON(`requests/${id}/order.json`);
-  if (!o || !o.size) return null;
-  const crest = o.crest === 'crest.png' ? `requests/${id}/crest.png` : '';
-  const crestOriginal = o.crest && o.crest !== 'crest.png' ? `requests/${id}/${o.crest}` : '';
-  return { id, name: `${o.club_name || 'Design'} · ${o.size === 'wall' ? 'wall clock' : o.size + ' mm'}`, size: o.size,
-    club_name: o.club_name || '', dial_text: o.dial_text || '', lower_line: o.lower_line || '', filaments: o.filaments || {}, ams: o.ams || [],
-    crest, crestOriginal, fromOrder: id, createdAt: new Date().toISOString() };
-}
-
 export default async (req) => {
   if (!(await signedIn(req))) return json({ error: 'Not signed in' }, 401);
   if (!process.env.CLOCK_PIPELINE_TOKEN) return json({ error: 'CLOCK_PIPELINE_TOKEN is not set' }, 503);
@@ -632,7 +624,8 @@ export default async (req) => {
             return { ...was, name: str(d.name, 80) || was.name };
           }).filter(Boolean);
           const out = { ...c, name: str(b.name, 80) || c.name, active: b.active !== false, contact: str(b.contact, 80), email: str(b.email, 120), phone: str(b.phone, 40),
-            welcome: str(b.welcome, 400), notes: str(b.notes, 2000), prices, setupWaived: !!b.setupWaived, designs, updatedAt: new Date().toISOString() };
+            welcome: str(b.welcome, 400), notes: str(b.notes, 2000), prices, setupWaived: !!b.setupWaived, designs, updatedAt: new Date().toISOString(),
+            rep: b.rep === undefined ? (c.rep || '') : (REP_ID.test(b.rep || '') ? b.rep : '') };
           // a new code, typed by the shop; only its hash is kept. Changing it signs everyone out.
           if (b.code !== undefined && b.code !== null && String(b.code).trim()) {
             const code = String(b.code).trim();
@@ -657,8 +650,53 @@ export default async (req) => {
         return json({ ok: true, club: clubOut(next) });
       }
     }
+    // ---- sales team: reps sign in at /sales with a code you set here ----
+    if (parts[0] === 'team' && parts.length === 1 && req.method === 'GET') {
+      return json({ reps: (await getTeam()).map(({ codeHash, ...r }) => ({ ...r, hasCode: !!codeHash })) });
+    }
+    if (parts[0] === 'team' && parts.length === 1 && req.method === 'PUT') {
+      const b = await req.json();
+      const codes = b.codes && typeof b.codes === 'object' ? b.codes : {};
+      let bad = '';
+      const next = await updateJSON(TEAM_PATH, (d) => {
+        const prev = (d && d.reps) || [];
+        const reps = (Array.isArray(b.reps) ? b.reps : []).slice(0, 50).map((r) => {
+          const id = REP_ID.test(r.id || '') ? r.id : 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+          const was = prev.find((x) => x.id === id) || {};
+          const out = { id, name: str(r.name, 80).trim(), email: str(r.email, 120).trim(), phone: str(r.phone, 40).trim(), active: r.active !== false,
+            codeHash: was.codeHash || '', codeSetAt: was.codeSetAt || '', createdAt: was.createdAt || new Date().toISOString() };
+          const code = String(codes[r.id] || codes[r._tmp] || '').trim();
+          if (code) {
+            if (code.length < 6 || code.length > 40) bad = 'Make each code 6 to 40 characters';
+            else { out.codeHash = repHash(id, code); out.codeSetAt = new Date().toISOString(); out._code = code; }
+          }
+          return out;
+        }).filter((r) => r.name);
+        // every code must be different: reps sign in with the code alone
+        for (const r of reps) if (r._code && reps.some((o) => o !== r && o.codeHash && o.codeHash === repHash(o.id, r._code))) bad = 'That code is already used by another rep. Pick a different one.';
+        for (const r of reps) delete r._code;
+        if (bad) throw Object.assign(new Error(bad), { status: 400 });
+        return { reps, updatedAt: new Date().toISOString() };
+      }, 'Sales team').catch((e) => e);
+      if (next instanceof Error) { if (next.status) return json({ error: next.message }, next.status); throw next; }
+      return json({ ok: true, reps: next.reps.map(({ codeHash, ...r }) => ({ ...r, hasCode: !!codeHash })) });
+    }
+    if (parts[0] === 'locations' && parts.length === 1 && req.method === 'GET') return json({ locations: await getLocations() });
+    if (parts[0] === 'locations' && parts.length === 1 && req.method === 'PUT') {
+      const b = await req.json();
+      const locations = (Array.isArray(b.locations) ? b.locations : []).slice(0, 30).map((l) => ({
+        id: /^l[a-z0-9]{4,20}$/.test(l.id || '') ? l.id : 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+        name: str(l.name, 60).trim(), address: str(l.address, 200).trim(), printers: str(l.printers, 120).trim(), notes: str(l.notes, 500), active: l.active !== false,
+      })).filter((l) => l.name);
+      await writeJSON(LOCATIONS_PATH, { locations, updatedAt: new Date().toISOString() }, 'Print locations');
+      return json({ ok: true, locations });
+    }
+    if (parts[0] === 'sheets' && parts.length === 2 && /^s[a-z0-9]{4,20}$/.test(parts[1])) {
+      if (req.method === 'PUT') { const sheet = await saveSheet({ ...(await req.json()), id: parts[1] }, null); return json({ ok: true, sheet }); }
+      if (req.method === 'DELETE') { await deleteSheet(parts[1], null); return json({ ok: true }); }
+    }
     if (parts[0] === 'sheets' && parts.length === 1) {
-      const path = 'books/wholesale_sheets.json';
+      const path = SHEETS_PATH;
       if (req.method === 'GET') { const { data } = await readJSON(path); return json({ sheets: (data && Array.isArray(data.sheets)) ? data.sheets : [] }); }
       if (req.method === 'PUT') {
         const body = await req.json();
