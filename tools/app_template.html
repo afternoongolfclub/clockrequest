@@ -1382,12 +1382,12 @@ var COST={
        {k:"dial",  label:"Dial", rate:16},
        {k:"black", label:"Numerals and hands", rate:16},
        {k:"purge", label:"Color-change purge", rate:16}],
-  other:[{k:"mech", label:"Clock movement (MH011)", v:3.00},
+  other:[{k:"mech", label:"Clock movement (MH011)", v:1.00},
          {k:"batt", label:"Battery",                v:0.50},
          {k:"ballast",label:"Ballast (steel BBs or sand)", v:0.00},
          {k:"glue", label:"CA glue",                v:0.00},
          {k:"power",label:"Electricity",            v:0.18}],   // boxes and packing are part of shipping and handling
-  scrap:5, margin:72, batch:1, size:"516"
+  scrap:5, margin:77, batch:1, size:"516"
 };
 function num(v){ var n=parseFloat(v); return (isFinite(n)&&n>=0)?n:0; }
 function money(n){ return "$"+(Math.round(n*100)/100).toFixed(2); }
