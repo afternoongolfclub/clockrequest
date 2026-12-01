@@ -678,7 +678,7 @@ function renderOrder(){
       '<dt>Received</dt><dd>'+esc(received(o))+' · '+esc(o.id)+'</dd></dl></div>'+
 
     '<div class="card"><h2>The clock</h2><dl class="kv">'+
-      '<dt>Size</dt><dd>Post clock '+esc(SIZEL[size(o)])+'</dd>'+
+      '<dt>Size</dt><dd>'+(size(o)==="wall"?"":"Post clock ")+esc(SIZEL[size(o)])+'</dd>'+
       '<dt>Arched name</dt><dd>'+esc(od.club_name||"–")+'</dd>'+
       '<dt>On the dial</dt><dd>'+esc(od.dial_text||"–")+'</dd>'+
       '<dt>Under the dial</dt><dd>'+esc(od.lower_line||"–")+'</dd>'+

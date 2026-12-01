@@ -42,8 +42,9 @@ const UPLOAD_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf
 const MAX_UPLOAD = 4.5 * 1024 * 1024;
 const rand4 = () => Math.random().toString(36).slice(2, 6).padEnd(4, '0');
 
-const SIZES = ['516', '440', '363'];
-const SIZE_LABEL = { 516: '516 mm (20.3 in)', 440: '440 mm (17.3 in)', 363: '363 mm (14.3 in)' };
+const SIZES = ['516', '440', '363', 'wall'];
+const SIZE_LABEL = { 516: 'Post clock · 516 mm (20.3 in)', 440: 'Post clock · 440 mm (17.3 in)', 363: 'Post clock · 363 mm (14.3 in)',
+  wall: 'Wall clock · 229 mm (9.0 in)' };
 const PRICING = ['wholesale', 'retail', 'custom', 'none'];
 
 const PURCHASES = 'books/purchases.json';
@@ -234,7 +235,7 @@ function shopBrief(order, id, why) {
     `- ${order.spec ? 'Spec order (no customer yet)' : 'Club'}: ${c.club || '–'}`,
     ...(c.contact ? [`- Contact: ${c.contact}`] : []), ...(c.email ? [`- Email: ${c.email}`] : []),
     `- Quantity: ${c.quantity || 1}`, ...(c.needed_by ? [`- Needed by: ${c.needed_by}`] : []), ...(c.notes ? [`- Notes: ${c.notes}`] : []), '',
-    'CLOCK', `- Post clock · ${SIZE_LABEL[order.size] || order.size}`, '',
+    'CLOCK', `- ${SIZE_LABEL[order.size] || order.size}`, '',
     'LETTERING (raised gold relief in the accent filament)',
     `- Arched over the dial: ${order.club_name || '(none)'}`,
     `- On the dial, under the XII: ${order.dial_text || '(none)'}`,

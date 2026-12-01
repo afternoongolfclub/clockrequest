@@ -21,8 +21,8 @@ def back():
     return f'''<div class="tag b"><i class="hole"></i>
       <div class="bt">Club Clocks</div>
       <ul><li>Made with your club's name, crest and colors</li>
-          <li>Twist-locks together, no glue or tools</li><li>Quartz movement, battery included</li></ul>
-      <div class="qr">{QR}<span>Scan for the<br>3D assembly guide</span></div>
+          <li>Post clocks twist-lock together; the wall clock hangs on a screw</li><li>Quartz movement, battery included</li></ul>
+      <div class="qr">{QR}<span>Scan for the post clock<br>assembly guide</span></div>
       <div class="price">Price <b></b></div>
       <div class="by">Club Clocks by Afternoon Golf Club</div></div>'''
 

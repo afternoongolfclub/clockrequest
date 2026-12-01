@@ -104,7 +104,7 @@ button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 
 /* the wholesale price sheet and its pictures: the only pages behind the access code */
 const WHOLESALE = new Set(['/wholesale', '/wholesale/', '/wholesale.html',
-  '/wholesale_516.png', '/wholesale_440.png', '/wholesale_363.png']);
+  '/wholesale_516.png', '/wholesale_440.png', '/wholesale_363.png', '/wholesale_wall.png']);
 
 const HTML = { 'content-type': 'text/html; charset=utf-8', 'x-robots-tag': 'noindex' };
 
