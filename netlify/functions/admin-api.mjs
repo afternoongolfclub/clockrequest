@@ -19,6 +19,8 @@
  *   GET  /api/admin/file/<id>/<name>    a crest file
  *   GET  /api/admin/costing             costing settings
  *   PUT  /api/admin/costing             save costing settings
+ *   GET  /api/admin/sheets              saved wholesale sheets (customized price sheets for a customer)
+ *   PUT  /api/admin/sheets              save them
  *   GET  /api/admin/purchases           every purchase
  *   POST /api/admin/purchases           add a purchase
  *   PUT  /api/admin/purchases/<pid>     change a purchase
@@ -479,6 +481,18 @@ export default async (req) => {
         const costing = JSON.parse(raw);
         await writeJSON('config/costing.json', costing, 'Costing settings');
         return json({ ok: true });
+      }
+    }
+    if (parts[0] === 'sheets' && parts.length === 1) {
+      const path = 'books/wholesale_sheets.json';
+      if (req.method === 'GET') { const { data } = await readJSON(path); return json({ sheets: (data && Array.isArray(data.sheets)) ? data.sheets : [] }); }
+      if (req.method === 'PUT') {
+        const body = await req.json();
+        const sheets = (Array.isArray(body.sheets) ? body.sheets : []).slice(0, 200);
+        const raw = JSON.stringify({ sheets });
+        if (raw.length > 200000) return json({ error: 'Too many saved sheets' }, 413);
+        await writeJSON(path, JSON.parse(raw), 'Wholesale sheets');
+        return json({ ok: true, sheets });
       }
     }
     if (parts[0] === 'purchases') {

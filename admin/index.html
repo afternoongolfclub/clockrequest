@@ -249,6 +249,7 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
     <img src="/logo-mark.svg" alt="">
     <div><h1>Club Clocks</h1><small>Shop · orders and business</small></div>
     <span class="sp"></span>
+    <a class="btn" href="/admin/sheet.html">Wholesale sheet</a>
     <a class="btn" href="/" target="_blank" rel="noopener">Order site</a>
   </div>
   <nav class="tabs" role="tablist" aria-label="Sections">
@@ -678,6 +679,7 @@ function renderOrder(){
       '<dt>Phone</dt><dd>'+(cu.phone?esc(cu.phone)+' · <a href="tel:'+esc(cu.phone.replace(/[^\d+]/g,""))+'">call</a>':'–')+'</dd>'+
       '<dt>Quantity</dt><dd>'+q+'</dd><dt>Needed by</dt><dd>'+esc(cu.needed_by||"–")+'</dd>'+
       (cu.notes?'<dt>Their notes</dt><dd>'+esc(cu.notes)+'</dd>':'')+
+      '<dt>Wholesale</dt><dd><a href="/admin/sheet.html?'+new URLSearchParams({club:cu.club||od.club_name||"",contact:cu.contact||"",email:cu.email||""}).toString()+'">Make a wholesale sheet for them</a></dd>'+
       '<dt>Order number</dt><dd>'+(onum(o)?'<b>'+esc(onum(o))+'</b>':'assigned when the list next loads')+'</dd>'+
       '<dt>Received</dt><dd>'+esc(received(o))+' · request '+esc(o.id)+'</dd></dl></div>'+
 
