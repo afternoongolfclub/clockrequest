@@ -10,9 +10,14 @@
  *   POST /api/sales/clubs/<slug>/designs {fromOrder}
  *   GET  /api/sales/sheets              the rep's wholesale sheets; PUT/DELETE /api/sales/sheets/<id>
  *   GET  /api/sales/prices              the published wholesale list (never the shop's costs)
+ *   POST /api/sales/orders/<id>/quotes    make a quote on one of the rep's orders: {lines:[{desc,qty,unit}], ship, notes, days}
+ *   POST /api/sales/orders/<id>/invoices  make an invoice: same shape
+ *   POST /api/sales/orders/<id>/docs/<no>/withdraw   withdraw a quote or invoice the rep made
+ *   Quotes and invoices are written into the order's admin.json by the same makeDoc the admin uses, marked
+ *   with the rep, so the shop sees them in the order and on Admin → Invoices; payments stay with the shop.
  */
 import { gh, BRANCH, readJSON, updateJSON, str, SLUG, clubHash, clubPrices, getSettings, activeOoo, getTeam, repHash, repFromCookie,
-  getLocations, designFromOrder, saveSheet, deleteSheet, SHEETS_PATH } from '../lib/shop.mjs';
+  getLocations, designFromOrder, saveSheet, deleteSheet, SHEETS_PATH, makeDoc } from '../lib/shop.mjs';
 
 export const config = { path: ['/api/sales/*'] };
 const H = { 'cache-control': 'no-store', 'x-robots-tag': 'noindex' };
@@ -90,9 +95,36 @@ export default async (req) => {
           size: o.size || '', qty: +c.quantity || 1, lettering: o.club_name || '', status: a.status || 'new', promised: a.promised || '',
           price: +a.price || 0, ship: +a.ship || 0, paid, spec: !!o.spec, clubPage: o.club_portal || '', location: loc ? loc.name : '',
           updated: String(a.updatedAt || o.received || '').slice(0, 10),
-          quote: q ? { no: q.no, url: `/q/${q.token}`, status: q.status } : null, invoice: inv ? { no: inv.no, url: `/i/${inv.token}` } : null };
+          quote: q ? { no: q.no, url: `/q/${q.token}`, status: q.status } : null, invoice: inv ? { no: inv.no, url: `/i/${inv.token}` } : null,
+          // every quote and invoice on the order (the shop's and the reps'), for the rep's own list
+          docs: [...(a.quotes || []).map((d) => ({ kind: 'quote', ...d })), ...(a.invoices || []).map((d) => ({ kind: 'invoice', ...d }))]
+            .map((d) => ({ kind: d.kind, no: d.no, status: d.status, total: d.total, createdAt: String(d.createdAt || '').slice(0, 10),
+              due: d.dueDate || d.validUntil || '', url: `/${d.kind === 'quote' ? 'q' : 'i'}/${d.token}`, by: d.by ? d.by.name : 'Shop', mine: !!(d.by && d.by.rep === rep.id),
+              ...(d.kind === 'quote' && d.status === 'accepted' ? { lines: d.lines, ship: d.ship } : {}) }))
+            .sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt))),
+          customColors: Array.isArray(o.custom_colors) ? o.custom_colors : [], reorder: !!o.reorder_of, sizeKey: String(o.size || '516').toLowerCase().includes('wall') ? 'wall' : (String(o.size || '516').replace(/\D/g, '') || '516'),
+          email: c.email || '', phone: c.phone || '' };
       }).sort((x, y) => String(y.id).localeCompare(String(x.id)));
       return json({ orders });
+    }
+
+    if (parts[0] === 'orders' && ORDER_ID.test(parts[1] || '') && req.method === 'POST') {
+      const id = parts[1];
+      if (!(await myOrders(rep)).some((r) => r.id === id)) return json({ error: 'That order is not one of yours' }, 404);
+      if (parts.length === 3 && (parts[2] === 'quotes' || parts[2] === 'invoices')) {
+        const out = await makeDoc(id, parts[2] === 'quotes' ? 'quote' : 'invoice', await req.json(), { rep: rep.id, name: rep.name });
+        return json({ ok: true, doc: { no: out.doc.no, url: `/${parts[2] === 'quotes' ? 'q' : 'i'}/${out.doc.token}`, total: out.doc.total } }, 201);
+      }
+      if (parts.length === 5 && parts[2] === 'docs' && parts[4] === 'withdraw') {
+        const no = parts[3];
+        await updateJSON(`requests/${id}/admin.json`, (a) => {
+          const mine = (d) => d.no === no && d.by && d.by.rep === rep.id;
+          if (!a || ![...(a.quotes || []), ...(a.invoices || [])].some(mine)) throw Object.assign(new Error('You can only withdraw quotes and invoices you made'), { status: 403 });
+          const fix = (l) => (l || []).map((d) => (mine(d) && d.status === 'sent' ? { ...d, status: 'withdrawn' } : d));
+          return { ...a, quotes: fix(a.quotes), invoices: fix(a.invoices), updatedAt: new Date().toISOString() };
+        }, `Withdrew ${no} (${rep.name})`);
+        return json({ ok: true });
+      }
     }
 
     if (parts[0] === 'clubs') {

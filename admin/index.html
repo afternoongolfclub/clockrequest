@@ -232,6 +232,29 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
 .bform{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .bform .wide{grid-column:1/-1}
 @media(max-width:560px){.bform{grid-template-columns:minmax(0,1fr)}}
+/* invoices */
+table.inv{width:100%;border-collapse:collapse;font-size:14px}
+table.inv th{font:600 11px var(--ui);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);text-align:left;padding:10px 6px;border-bottom:1px solid var(--rule)}
+table.inv td{padding:10px 6px;border-bottom:1px solid var(--rule-soft);vertical-align:top}
+table.inv tr:last-child td{border-bottom:0}
+table.inv td.c,table.inv th.c{width:34px;text-align:center}
+table.inv input[type=checkbox]{width:18px;height:18px;margin:2px 0 0}
+table.inv tr.sel td{background:var(--brass-wash)}
+table.inv .sub{display:block;font-size:12px;color:var(--muted)}
+table.inv button.lnk{appearance:none;border:0;background:none;padding:0;font:600 14px var(--ui);color:var(--brass-ink);cursor:pointer;text-decoration:underline}
+.ist{font:600 11.5px var(--ui);padding:3px 8px;border-radius:999px;white-space:nowrap;border:1px solid var(--rule);background:var(--sunk);color:var(--ink-2)}
+.ist.paid{background:#E6EFE9;color:var(--ok);border-color:#C3D8CC}
+.ist.over{background:#FBEDEB;color:var(--bad);border-color:#EBC4BF}
+.ist.part{background:var(--brass-wash);color:var(--brass-ink);border-color:#DCD5B5}
+.ibar{position:sticky;top:104px;z-index:4;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--brass);
+  border-radius:12px;padding:10px 12px;margin-bottom:12px;box-shadow:var(--shadow)}
+.ibar b{margin-right:6px}
+.ipanel{background:var(--surface);border:1px solid var(--brass);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.ipanel h2{font:600 17px/1.2 var(--display);margin:0 0 8px}
+.ipanel ul.res{list-style:none;margin:8px 0 0;padding:0;font-size:13.5px}
+.ipanel ul.res li{padding:5px 0;border-bottom:1px solid var(--rule-soft);display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.ipanel .ok{color:var(--ok)}.ipanel .bad{color:var(--bad)}
+.ph{font-size:12px;color:var(--muted);margin:4px 0 0}.ph code{background:var(--sunk);border:1px solid var(--rule-soft);border-radius:5px;padding:0 4px;font-size:11.5px}
 .bacts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .bacts .msg{flex:1;font-size:13px;color:var(--muted)}
 .btn.danger{color:var(--bad)}
@@ -269,6 +292,7 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
   <nav class="tabs" role="tablist" aria-label="Sections">
     <button role="tab" id="t-dash" aria-selected="true" data-v="dash">Dashboard</button>
     <button role="tab" id="t-orders" aria-selected="false" data-v="orders">Orders</button>
+    <button role="tab" id="t-inv" aria-selected="false" data-v="inv">Invoices</button>
     <button role="tab" id="t-buy" aria-selected="false" data-v="buy">Purchases</button>
     <button role="tab" id="t-clubs" aria-selected="false" data-v="clubs">Clubs</button>
     <button role="tab" id="t-cost" aria-selected="false" data-v="cost">Costing</button>
@@ -313,6 +337,27 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
     </div>
     <div id="specForm" hidden></div>
     <div class="orders" id="orders"><div class="empty">Loading orders…</div></div>
+  </section>
+
+  <section id="v-inv" role="tabpanel" aria-labelledby="t-inv" hidden>
+    <div class="kpis" id="invKpis"></div>
+    <div class="tools">
+      <input type="search" id="iq" placeholder="Search club, invoice or order number" aria-label="Search invoices">
+      <div class="chips" id="iChips"></div>
+      <span class="sp" style="flex:1"></span>
+      <button class="btn" id="iReload" type="button">Refresh</button>
+    </div>
+    <div class="ibar" id="iBar" hidden>
+      <b id="iCount"></b>
+      <button class="btn primary" id="iEmail" type="button">Email</button>
+      <button class="btn" id="iPay" type="button">Record payment</button>
+      <button class="btn" id="iMark" type="button">Mark as sent</button>
+      <button class="btn" id="iCopy" type="button">Copy links</button>
+      <button class="btn" id="iNone" type="button">Clear</button>
+    </div>
+    <div id="iPanel"></div>
+    <div class="card" style="padding:6px 10px"><div style="overflow-x:auto"><table class="inv" id="invTable"></table></div></div>
+    <p class="note" id="iNote" style="margin-top:8px">Invoices are made on each order (yours and your sales reps'). Payments recorded here go on the order, like the ones you add there.</p>
   </section>
 
   <section id="v-buy" role="tabpanel" aria-labelledby="t-buy" hidden>
@@ -675,7 +720,7 @@ async function load(){
     renderAll();
   }catch(e){ showErr(e); $("orders").innerHTML='<div class="empty">Orders could not be loaded.</div>'; }
 }
-function renderAll(){ if(!EDIT&&!BDIRTY) bForm(); renderDash(); renderOrders(); renderBuys(); renderCost(); }
+function renderAll(){ if(!EDIT&&!BDIRTY) bForm(); renderDash(); renderOrders(); renderBuys(); renderCost(); if(!$("v-inv").hidden) renderInv(); }
 const spent=(pre)=>BUYS.filter(b=>String(b.date).startsWith(pre)).reduce((s,b)=>s+(+b.amount||0),0);
 
 /* ---------- dashboard ---------- */
@@ -975,7 +1020,8 @@ function drawDocs(){
   $("dDocs").innerHTML=list.length?list.map(d=>{ const m=docMessage(o,d,d.kind==="invoice"), live=d.status==="sent"||d.status==="accepted";
     return '<li><span><b>'+esc(d.no)+'</b> · '+money(d.total)+' <span class="note">· '+esc(String(d.createdAt).slice(0,10))+
       (d.kind==="quote"&&d.validUntil?' · good through '+esc(d.validUntil):'')+(d.kind==="invoice"&&d.dueDate?' · due '+esc(d.dueDate):'')+
-      (d.acceptedBy?' · accepted by '+esc(d.acceptedBy)+' '+esc(String(d.acceptedAt).slice(0,10)):'')+'</span></span>'+
+      (d.acceptedBy?' · accepted by '+esc(d.acceptedBy)+' '+esc(String(d.acceptedAt).slice(0,10)):'')+(d.by&&d.by.name?' · by '+esc(d.by.name):'')+
+      (d.emailed&&d.emailed.length?' · '+(d.emailed[d.emailed.length-1].how==="manual"?"marked sent ":"emailed ")+esc(String(d.emailed[d.emailed.length-1].at).slice(0,10)):'')+'</span></span>'+
       '<span class="dstat '+esc(d.status)+'">'+(DSTAT[d.status]||d.status)+'</span>'+
       (live?'<span class="acts">'+
         '<a class="btn" href="sms:'+esc(phone)+(ios?'&':'?')+'body='+encodeURIComponent(m.text)+'">Text</a>'+
@@ -1481,11 +1527,156 @@ async function saveLocs(){
 const LOC_AUTO=autoSaver(saveLocs,1200);
 $("locAdd").addEventListener("click",()=>{ LOCS.push({name:"",address:"",printers:"",active:true}); drawLocs(); $("ln"+(LOCS.length-1)).focus(); });
 
+/* ---------- invoices: every invoice on every order, emailed and paid in bulk ---------- */
+let IFILT="unpaid", ISEL=new Set(), MAIL=null;
+const IKEY=r=>r.o.id+"/"+r.d.no;
+const shortDay=s=>{ const d=new Date(String(s).slice(0,10)+"T12:00:00"); return isNaN(d)?String(s||""):d.toLocaleDateString("en-US",{month:"short",day:"numeric"}); };
+// payments on an order are applied to its live invoices oldest first
+function invRows(){
+  const rows=[];
+  ORDERS.forEach(o=>{
+    const live=((o.admin&&o.admin.invoices)||[]).filter(d=>d.status==="sent"||d.status==="accepted").sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));
+    let left=paid(o);
+    live.forEach(d=>{ const got=Math.min(+d.total||0,Math.max(0,left)); left-=got;
+      const bal=Math.max(0,Math.round(((+d.total||0)-got)*100)/100), last=(d.emailed||[]).slice(-1)[0]||null;
+      const st=bal<=0.005?"paid":(d.dueDate&&d.dueDate<today()?"over":(got>0?"part":"open"));
+      rows.push({o,d,paidOn:got,bal,st,last,email:((o.order.customer||{}).email||"").trim()}); });
+  });
+  return rows.sort((a,b)=>String(b.d.createdAt).localeCompare(String(a.d.createdAt)));
+}
+const ISTL={paid:"Paid",over:"Overdue",part:"Part paid",open:"Unpaid"};
+const IFILTS=[["unpaid","Unpaid"],["over","Overdue"],["unsent","Not emailed"],["paid","Paid"],["all","All"]];
+function invVisible(rows){
+  const q=$("iq").value.trim().toLowerCase();
+  return rows.filter(r=>(IFILT==="all"||(IFILT==="unpaid"?r.st!=="paid":IFILT==="unsent"?!r.last&&r.st!=="paid":r.st===IFILT))&&
+    (!q||[club(r.o),onum(r.o),r.d.no,r.email,(r.o.order.customer||{}).contact,r.d.by&&r.d.by.name].join(" ").toLowerCase().includes(q)));
+}
+function renderInv(){
+  const all=invRows(), byKey=new Map(all.map(r=>[IKEY(r),r]));
+  [...ISEL].forEach(k=>{ if(!byKey.has(k)) ISEL.delete(k); });
+  const unpaid=all.filter(r=>r.st!=="paid"), over=all.filter(r=>r.st==="over");
+  const since=ymd(new Date(Date.now()-30*864e5)); let in30=0;
+  ORDERS.forEach(o=>((o.admin&&o.admin.payments)||[]).forEach(p=>{ if(String(p.date)>=since) in30+=+p.amount||0; }));
+  $("invKpis").innerHTML=[[money(unpaid.reduce((t,r)=>t+r.bal,0)),"Outstanding on "+unpaid.length+" invoice"+(unpaid.length===1?"":"s"),""],
+    [money(over.reduce((t,r)=>t+r.bal,0)),over.length+" overdue",over.length?"warn":""],
+    [all.filter(r=>!r.last&&r.st!=="paid").length,"Not emailed yet",""],[money(in30),"Paid in the last 30 days",""]]
+    .map(k=>'<div class="kpi '+k[2]+'"><b>'+k[0]+'</b><span>'+esc(k[1])+'</span></div>').join("");
+  $("iChips").innerHTML=IFILTS.map(f=>'<button type="button" data-f="'+f[0]+'" aria-pressed="'+(IFILT===f[0])+'">'+f[1]+'</button>').join("");
+  $("iChips").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ IFILT=b.dataset.f; renderInv(); }));
+  const rows=invVisible(all), allOn=rows.length&&rows.every(r=>ISEL.has(IKEY(r)));
+  $("invTable").innerHTML=!all.length?'<tbody><tr><td class="note" style="text-align:center;padding:22px">No invoices yet. Make one from an order (Orders → the order → + New invoice); sales reps can make them from their page.</td></tr></tbody>':
+    '<thead><tr><th class="c"><input type="checkbox" id="iAll" aria-label="Select all shown"'+(allOn?" checked":"")+'></th><th>Invoice</th><th>Club</th><th>Sent to</th><th>Due</th><th class="num">Total</th><th class="num">Balance</th><th>Status</th></tr></thead><tbody>'+
+    (rows.length?rows.map(r=>{ const k=IKEY(r), on=ISEL.has(k), cu=r.o.order.customer||{};
+      return '<tr'+(on?' class="sel"':'')+'><td class="c"><input type="checkbox" data-k="'+esc(k)+'" aria-label="Select '+esc(r.d.no)+'"'+(on?" checked":"")+'></td>'+
+        '<td><button class="lnk" type="button" data-open="'+esc(r.o.id)+'">'+esc(r.d.no)+'</button><span class="sub">'+esc(onum(r.o)||"")+' · '+esc(shortDay(r.d.createdAt))+(r.d.by&&r.d.by.name?' · by '+esc(r.d.by.name):'')+'</span></td>'+
+        '<td>'+esc(club(r.o))+'<span class="sub">'+esc(cu.contact||"")+'</span></td>'+
+        '<td>'+(r.email?esc(r.email):'<span class="sub" style="color:var(--warn)">No email on the order</span>')+'<span class="sub">'+
+          (r.last?(r.last.how==="manual"?"Marked sent ":"Emailed ")+esc(shortDay(r.last.at)):"Not emailed yet")+'</span></td>'+
+        '<td>'+esc(r.d.dueDate?shortDay(r.d.dueDate):"–")+'</td><td class="num">'+money(+r.d.total||0)+'</td>'+
+        '<td class="num">'+money(r.bal)+(r.paidOn>0.005&&r.bal>0.005?'<span class="sub">'+money(r.paidOn)+' paid</span>':'')+'</td>'+
+        '<td><span class="ist '+r.st+'">'+ISTL[r.st]+'</span></td></tr>'; }).join(""):'<tr><td colspan="8" class="note" style="text-align:center;padding:18px">Nothing in this view.</td></tr>')+'</tbody>';
+  const t=$("invTable");
+  t.querySelectorAll("input[data-k]").forEach(c=>c.addEventListener("change",()=>{ c.checked?ISEL.add(c.dataset.k):ISEL.delete(c.dataset.k); renderInv(); }));
+  if($("iAll")) $("iAll").addEventListener("change",e=>{ rows.forEach(r=>e.target.checked?ISEL.add(IKEY(r)):ISEL.delete(IKEY(r))); renderInv(); });
+  t.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>openOrder(b.dataset.open)));
+  $("iBar").hidden=!ISEL.size; $("iCount").textContent=ISEL.size+" selected";
+}
+const selRows=()=>invRows().filter(r=>ISEL.has(IKEY(r)));
+const PH="{hi} {name} {club} {invoice} {order} {link} {total} {paid} {balance} {due} {business} {owner}";
+const DEF_SUBJ="Invoice {invoice} from {business}";
+const DEF_TEXT="{hi}\n\nHere's invoice {invoice} for {club}: {link}\n\nBalance due {balance}, by {due}.\n\nThank you!\n{owner}\n{business}";
+const store={ get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set:(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} } };
+function fillVars(t,r){
+  const cu=r.o.order.customer||{}, first=String(cu.contact||"").trim().split(/\s+/)[0]||"", b=SETTINGS.business||{};
+  const v={hi:first?"Hi "+first+",":"Hi,",name:first,club:club(r.o),invoice:r.d.no,order:onum(r.o),link:docUrl(Object.assign({kind:"invoice"},r.d)),
+    total:money(+r.d.total||0),paid:money(r.paidOn),balance:money(r.bal),due:r.d.dueDate||"",business:b.name||"Club Clocks",owner:b.owner||""};
+  return String(t||"").replace(/\{(\w+)\}/g,(m,k)=>v[k]!==undefined?v[k]:m);
+}
+function panel(html){ $("iPanel").innerHTML=html?'<div class="ipanel">'+html+'</div>':""; if(html) $("iPanel").scrollIntoView({behavior:"smooth",block:"nearest"}); }
+function applyResults(results){ results.forEach(x=>{ if(x.ok&&x.admin){ const o=ORDERS.find(o=>o.id===x.id); if(o) o.admin=x.admin; } }); renderDash(); renderOrders(); renderInv(); }
+
+async function emailPanel(){
+  const rows=selRows(); if(!rows.length) return;
+  if(!MAIL) MAIL=await api("invoices/mail").catch(()=>({configured:false}));
+  const send=rows.filter(r=>r.email&&r.st!=="paid"), skip=rows.filter(r=>!r.email&&r.st!=="paid"), paidSel=rows.filter(r=>r.st==="paid");
+  const subj=store.get("ccInvSubj")||DEF_SUBJ, text=store.get("ccInvText")||DEF_TEXT;
+  panel('<h2>Email '+send.length+' invoice'+(send.length===1?"":"s")+'</h2>'+
+    (paidSel.length?'<p class="note">Left out, already paid: '+paidSel.map(r=>esc(r.d.no)).join(", ")+'.</p>':'')+
+    (skip.length?'<p class="note" style="color:var(--warn)">Skipped, no email on the order: '+skip.map(r=>esc(r.d.no+" ("+club(r.o)+")")).join(", ")+'. Add one on the order to include it.</p>':'')+
+    (MAIL.configured?'<p class="note">Sent from '+esc(MAIL.from)+', one email per invoice. Replies come to that inbox.</p>':
+      '<p class="note" style="color:var(--warn)"><b>Automatic sending isn\'t set up yet.</b> Until it is, "Open in mail app" opens each email in turn and marks it sent. To send straight from the admin, add GMAIL_USER and GMAIL_APP_PASSWORD in Netlify (see the README).</p>')+
+    '<label class="f" for="mSubj">Subject</label><input id="mSubj" value="'+esc(subj)+'">'+
+    '<label class="f" for="mText" style="margin-top:8px">Message</label><textarea id="mText" rows="8">'+esc(text)+'</textarea>'+
+    '<p class="ph">Filled in for each invoice: '+PH.split(" ").map(x=>'<code>'+x+'</code>').join(" ")+'</p>'+
+    (send.length?'<details style="margin-top:8px"><summary class="note" style="cursor:pointer">Preview the first one</summary><pre id="mPrev" style="white-space:pre-wrap;font:13px/1.5 var(--ui);background:var(--sunk);border:1px solid var(--rule);border-radius:8px;padding:10px"></pre></details>':'')+
+    '<div class="bacts">'+(MAIL.configured&&send.length?'<button class="btn primary" type="button" id="mGo">Send '+send.length+' email'+(send.length===1?"":"s")+'</button>':'')+
+      (send.length?'<button class="btn'+(MAIL.configured?"":" primary")+'" type="button" id="mQueue">Open in mail app</button>':'')+
+      '<button class="btn" type="button" id="mX">Close</button><button class="btn" type="button" id="mReset">Default wording</button><span class="msg" id="mMsg"></span></div><ul class="res" id="mRes"></ul>');
+  const prev=()=>{ if($("mPrev")&&send[0]) $("mPrev").textContent="To: "+send[0].email+"\nSubject: "+fillVars($("mSubj").value,send[0])+"\n\n"+fillVars($("mText").value,send[0]); };
+  ["mSubj","mText"].forEach(id=>$(id).addEventListener("input",()=>{ store.set(id==="mSubj"?"ccInvSubj":"ccInvText",$(id).value); prev(); })); prev();
+  $("mX").addEventListener("click",()=>panel(""));
+  $("mReset").addEventListener("click",()=>{ $("mSubj").value=DEF_SUBJ; $("mText").value=DEF_TEXT; store.set("ccInvSubj",DEF_SUBJ); store.set("ccInvText",DEF_TEXT); prev(); });
+  const res=(r,ok,msg)=>{ $("mRes").insertAdjacentHTML("beforeend",'<li><span><b>'+esc(r.d.no)+'</b> · '+esc(club(r.o))+'</span><span class="'+(ok?"ok":"bad")+'">'+esc(msg)+'</span></li>'); };
+  if($("mGo")) $("mGo").addEventListener("click",async()=>{
+    const subject=$("mSubj").value.trim(), text=$("mText").value.trim(); if(!subject||!text){ $("mMsg").textContent="Write a subject and a message."; return; }
+    $("mGo").disabled=true; let done=0, bad=0;
+    for(let i=0;i<send.length;i+=6){
+      const chunk=send.slice(i,i+6); $("mMsg").textContent="Sending "+(i+1)+"–"+(i+chunk.length)+" of "+send.length+"…";
+      try{ const r=await api("invoices/send",{method:"POST",body:JSON.stringify({items:chunk.map(x=>({id:x.o.id,no:x.d.no})),subject,text})});
+        r.results.forEach(x=>{ const row=chunk.find(c=>c.o.id===x.id&&c.d.no===x.no); x.ok?done++:bad++; res(row,x.ok,x.ok?"Sent to "+x.to:x.error); });
+        applyResults(r.results);
+      }catch(e){ chunk.forEach(row=>{ bad++; res(row,false,e.message); }); if(e.status===501||/sign-in|Gmail/.test(e.message)) break; }
+    }
+    $("mMsg").textContent=done+" sent"+(bad?", "+bad+" not sent":"")+"."; ISEL.clear(); renderInv();
+  });
+  if($("mQueue")) $("mQueue").addEventListener("click",()=>{
+    $("mRes").innerHTML=send.map((r,i)=>'<li><span><b>'+esc(r.d.no)+'</b> · '+esc(club(r.o))+' · '+esc(r.email)+'</span><a class="btn" data-q="'+i+'" href="mailto:'+esc(r.email)+'?subject='+
+      encodeURIComponent(fillVars($("mSubj").value,r))+'&body='+encodeURIComponent(fillVars($("mText").value,r))+'">Open email '+(i+1)+'</a></li>').join("");
+    $("mMsg").textContent="Open each one and press send in your mail app; it's marked sent here as you open it.";
+    $("mRes").querySelectorAll("[data-q]").forEach(a=>a.addEventListener("click",()=>{ const r=send[+a.dataset.q];
+      a.textContent="Opened"; api("invoices/mark-sent",{method:"POST",body:JSON.stringify({items:[{id:r.o.id,no:r.d.no}]})}).then(x=>applyResults(x.results)).catch(()=>{}); }));
+  });
+}
+function payPanel(){
+  const rows=selRows().filter(r=>r.bal>0.005); if(!rows.length){ panel('<h2>Record payment</h2><p class="note">The selected invoices are already paid.</p><div class="bacts"><button class="btn" type="button" id="pX">Close</button></div>'); $("pX").addEventListener("click",()=>panel("")); return; }
+  panel('<h2>Record payment on '+rows.length+' invoice'+(rows.length===1?"":"s")+'</h2>'+
+    '<div class="grid3"><div><label class="f" for="pDate">Date paid</label><input id="pDate" type="date" value="'+today()+'"></div>'+
+    '<div><label class="f" for="pMeth">Method</label><select id="pMeth">'+["Card","Check","Cash","Venmo","Zelle","PayPal","Bank transfer","Other"].map(m=>'<option>'+m+'</option>').join("")+'</select></div>'+
+    '<div><label class="f" for="pNote">Note (optional)</label><input id="pNote" maxlength="200" placeholder="Invoice number"></div></div>'+
+    '<table class="pay"><tbody>'+rows.map((r,i)=>'<tr><td><b>'+esc(r.d.no)+'</b> · '+esc(club(r.o))+'<span class="note" style="display:block">balance '+money(r.bal)+'</span></td>'+
+      '<td style="width:9em"><input type="number" min="0" step="0.01" data-i="'+i+'" value="'+r.bal.toFixed(2)+'" aria-label="Amount for '+esc(r.d.no)+'"></td></tr>').join("")+'</tbody></table>'+
+    '<div class="bacts"><button class="btn primary" type="button" id="pGo">Record payments</button><button class="btn" type="button" id="pX">Cancel</button><span class="msg" id="pMsg">Each amount defaults to the full balance; change it for a part payment.</span></div><ul class="res" id="pRes"></ul>');
+  $("pX").addEventListener("click",()=>panel(""));
+  $("pGo").addEventListener("click",async()=>{
+    const items=rows.map((r,i)=>({id:r.o.id,no:r.d.no,amount:+document.querySelector('#iPanel input[data-i="'+i+'"]').value||0})).filter(x=>x.amount>0);
+    if(!items.length){ $("pMsg").textContent="Enter an amount."; return; }
+    $("pGo").disabled=true; $("pMsg").textContent="Saving…";
+    try{ const r=await api("invoices/payments",{method:"POST",body:JSON.stringify({items,date:$("pDate").value,method:$("pMeth").value,note:$("pNote").value})});
+      const bad=r.results.filter(x=>!x.ok);
+      $("pRes").innerHTML=r.results.map(x=>'<li><span><b>'+esc(x.no)+'</b></span><span class="'+(x.ok?"ok":"bad")+'">'+(x.ok?"Recorded "+money(x.amount):esc(x.error))+'</span></li>').join("");
+      $("pMsg").textContent=(r.results.length-bad.length)+" recorded"+(bad.length?", "+bad.length+" not saved":"")+".";
+      ISEL.clear(); applyResults(r.results);
+    }catch(e){ $("pMsg").textContent=e.message; $("pGo").disabled=false; }
+  });
+}
+$("iq").addEventListener("input",()=>renderInv());
+$("iReload").addEventListener("click",()=>load());
+$("iNone").addEventListener("click",()=>{ ISEL.clear(); panel(""); renderInv(); });
+$("iEmail").addEventListener("click",()=>emailPanel());
+$("iPay").addEventListener("click",()=>payPanel());
+$("iMark").addEventListener("click",async()=>{ const rows=selRows(); if(!rows.length) return;
+  try{ const r=await api("invoices/mark-sent",{method:"POST",body:JSON.stringify({items:rows.map(x=>({id:x.o.id,no:x.d.no}))})}); ISEL.clear(); applyResults(r.results);
+    panel('<h2>Marked as sent</h2><p class="note">'+r.results.filter(x=>x.ok).length+' invoice(s) marked as sent today.</p><div class="bacts"><button class="btn" type="button" id="kX">Close</button></div>'); $("kX").addEventListener("click",()=>panel(""));
+  }catch(e){ showErr(e); } });
+$("iCopy").addEventListener("click",()=>{ const txt=selRows().map(r=>r.d.no+" · "+club(r.o)+" · "+money(r.bal)+" due · "+docUrl(Object.assign({kind:"invoice"},r.d))).join("\n");
+  navigator.clipboard.writeText(txt).then(()=>{ $("iCopy").textContent="Copied"; setTimeout(()=>$("iCopy").textContent="Copy links",1500); },()=>{ $("iCopy").textContent="Copy blocked"; }); });
+
 /* ---------- tabs ---------- */
 function show(v){
   if(v==="clubs") renderClubs();
   if(v==="set"){ drawTeam(); drawLocs(); }
-  ["dash","orders","buy","clubs","cost","set"].forEach(x=>{ $("v-"+x).hidden=x!==v; $("t-"+x).setAttribute("aria-selected",x===v); });
+  if(v==="inv") renderInv();
+  ["dash","orders","inv","buy","clubs","cost","set"].forEach(x=>{ $("v-"+x).hidden=x!==v; $("t-"+x).setAttribute("aria-selected",x===v); });
 }
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>show(b.dataset.v)));
 window.addEventListener("beforeunload",e=>{ if(DIRTY||BDIRTY){ e.preventDefault(); e.returnValue=""; } });

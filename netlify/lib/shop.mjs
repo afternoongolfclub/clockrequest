@@ -2,7 +2,7 @@
  * Shared by the admin API and the public quote/invoice and status functions:
  * GitHub access to the private pipeline repo, shop settings, and quote/invoice arithmetic.
  */
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 export const REPO = process.env.CLOCK_PIPELINE_REPO || 'afternoongolfclub/clock-pipeline';
 export const BRANCH = 'main';
@@ -96,6 +96,46 @@ export function cleanLines(lines) {
 export function totals(lines, ship) {
   const subtotal = num(lines.reduce((s, l) => s + l.amount, 0));
   return { subtotal, ship: num(ship), total: num(subtotal + num(ship)) };
+}
+
+// --- making a quote or invoice: the admin and the sales team both come here ----------------------
+// Each lives in requests/<id>/admin.json with an unguessable link, links/<token>.json, that /q/<token> and
+// /i/<token> open. `by` records who made it: {rep, name} for a sales rep, nothing for the shop.
+const docToken = () => randomBytes(18).toString('base64url');   // 24 characters, unguessable
+const addDays = (d) => new Date(Date.now() - 6 * 3600e3 + d * 864e5).toISOString().slice(0, 10);   // Central time
+export async function makeDoc(id, kind, b, by) {
+  const { data: order } = await readJSON(`requests/${id}/order.json`);
+  if (!order) throw Object.assign(new Error('No such order'), { status: 404 });
+  const lines = cleanLines(b.lines);
+  if (!lines.length) throw Object.assign(new Error('Add at least one line'), { status: 400 });
+  const settings = await getSettings();
+  const t = totals(lines, b.ship);
+  const token = docToken();
+  const now = new Date().toISOString();
+  let doc;
+  const admin = await updateJSON(`requests/${id}/admin.json`, (a) => {
+    a = a || { status: 'new', price: 0, ship: 0, promised: '', payments: [], notes: '', history: [] };
+    const digits = String(a.number || '').replace(/\D/g, '') || id.slice(-4);
+    const list = kind === 'quote' ? (a.quotes || []) : (a.invoices || []);
+    const n = list.length + 1;
+    const no = kind === 'quote' ? `Q-${digits}-${n}` : (n === 1 ? `INV-${digits}` : `INV-${digits}-${n}`);
+    const days = parseInt(b.days, 10);
+    doc = { no, token, status: 'sent', createdAt: now, lines, ...t, notes: str(b.notes, 1500).trim(),
+      ...(by && by.rep ? { by: { rep: by.rep, name: str(by.name, 80) } } : {}),
+      ...(kind === 'quote' ? { validUntil: addDays(Number.isFinite(days) ? days : settings.docs.quoteDays) }
+                           : { dueDate: addDays(Number.isFinite(days) ? days : settings.docs.invoiceDays) }) };
+    const older = list.map((q) => (kind === 'quote' && q.status === 'sent' ? { ...q, status: 'superseded' } : q));
+    const next = { ...a, [kind === 'quote' ? 'quotes' : 'invoices']: [...older, doc], updatedAt: now };
+    if (kind === 'quote' && (a.status || 'new') === 'new') {
+      next.status = 'quoted';
+      next.history = [...(a.history || []), { at: now, status: 'quoted', note: `Quote ${no} sent${by && by.name ? ` by ${by.name}` : ''}` }];
+    }
+    return next;
+  }, `${kind === 'quote' ? 'Quote' : 'Invoice'} for ${id}${by && by.name ? ` (${by.name})` : ''}`);
+  const r = await gh(`contents/links/${token}.json`, { method: 'PUT', body: JSON.stringify({ message: `Link for ${doc.no}`, branch: BRANCH,
+    content: Buffer.from(JSON.stringify({ id, kind, no: doc.no, createdAt: now }, null, 1) + '\n').toString('base64') }) });
+  if (!r.ok) throw new Error(`GitHub ${r.status} saving the link for ${doc.no}`);
+  return { doc, admin };
 }
 
 // --- club portals --------------------------------------------------------------------------------

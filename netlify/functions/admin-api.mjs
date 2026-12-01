@@ -24,6 +24,11 @@
  *   POST /api/admin/orders/<id>/quotes          make a quote: {lines:[{desc,qty,unit}], ship, notes, days}
  *   POST /api/admin/orders/<id>/invoices        make an invoice: same shape
  *   POST /api/admin/orders/<id>/docs/<no>/withdraw   withdraw a quote or invoice (its link then says so)
+ *   GET  /api/admin/invoices/mail       is email set up: {configured, from}
+ *   POST /api/admin/invoices/send       email invoices through the shop's Gmail: {items:[{id,no}], subject, text}
+ *                                       ({placeholders} filled per invoice; up to 6 a call, the page sends in batches)
+ *   POST /api/admin/invoices/mark-sent  record invoices as sent by hand: {items:[{id,no}]}
+ *   POST /api/admin/invoices/payments   record payments against invoices: {items:[{id,no,amount}], date, method, note}
  *   Quotes and invoices live in admin.json; each has an unguessable link, links/<token>.json, that the
  *   public /api/doc function (netlify/functions/doc.mjs) serves at /q/<token> and /i/<token>.
  *   GET  /api/admin/wholesale           the published wholesale price list (config/wholesale_prices.json)
@@ -42,7 +47,8 @@
  *   GET  /api/admin/file/<id>/photos/<name>          a photo
  */
 import { randomBytes } from 'node:crypto';
-import { getSettings, cleanSettings, cleanLines, totals, SETTINGS_PATH, SLUG, clubHash, designFromOrder, saveSheet, deleteSheet, SHEETS_PATH,
+import { openMail, mailConfigured, mailFrom, EMAIL } from '../lib/mail.mjs';
+import { getSettings, cleanSettings, cleanLines, totals, makeDoc, SETTINGS_PATH, SLUG, clubHash, designFromOrder, saveSheet, deleteSheet, SHEETS_PATH,
   TEAM_PATH, LOCATIONS_PATH, REP_ID, repHash, getTeam, getLocations } from '../lib/shop.mjs';
 
 
@@ -219,40 +225,61 @@ function cleanAdmin(b, prev) {
   };
 }
 
-// --- quotes and invoices -----------------------------------------------------------------------
-const docToken = () => randomBytes(18).toString('base64url');   // 24 characters, unguessable
-const addDays = (d) => new Date(Date.now() - 6 * 3600e3 + d * 864e5).toISOString().slice(0, 10);   // Central time
+// --- quotes and invoices: made by makeDoc in ../lib/shop.mjs (the sales team's API uses the same one) -------
+// --- invoices in bulk ----------------------------------------------------------------------------
+const INV_NO = /^INV-[A-Za-z0-9-]{1,30}$/;
+const MAX_SEND = 6;                 // emails per call: each one is a send plus a save, so the page sends in batches
+const fmtMoney = (v) => '$' + (Math.round((+v || 0) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const paidOf = (a) => Math.round(((a && a.payments) || []).reduce((t, p) => t + (+p.amount || 0), 0) * 100) / 100;
+const fillIn = (tpl, v) => String(tpl || '').replace(/\{(\w+)\}/g, (m, k) => (v[k] !== undefined ? v[k] : m));
+function invItems(b, max) {
+  const items = (Array.isArray(b.items) ? b.items : []).filter((x) => x && ID.test(x.id || '') && INV_NO.test(x.no || ''));
+  if (!items.length) throw Object.assign(new Error('Pick at least one invoice'), { status: 400 });
+  if (items.length > max) throw Object.assign(new Error(`At most ${max} invoices at a time`), { status: 400 });
+  return items;
+}
+// the words for one invoice's email; {placeholders} in the subject and message are filled from the order
+function invoiceVars(order, admin, doc, settings, origin) {
+  const cu = order.customer || {};
+  const first = String(cu.contact || '').trim().split(/\s+/)[0] || '';
+  const paid = paidOf(admin);
+  return {
+    hi: first ? `Hi ${first},` : 'Hi,', name: first, club: cu.club || order.club_name || 'your club',
+    invoice: doc.no, order: (admin && admin.number) || '', link: `${origin}/i/${doc.token}`,
+    total: fmtMoney(doc.total), paid: fmtMoney(paid), balance: fmtMoney(Math.max(0, doc.total - paid)),
+    due: doc.dueDate || '', business: settings.business?.name || 'Club Clocks', owner: settings.business?.owner || '',
+  };
+}
+const markInvoice = (a, no, change) => ({ ...a, invoices: (a.invoices || []).map((d) => (d.no === no ? change(d) : d)), updatedAt: new Date().toISOString() });
 
-async function makeDoc(id, kind, b) {
-  const { data: order } = await readJSON(`requests/${id}/order.json`);
-  if (!order) throw Object.assign(new Error('No such order'), { status: 404 });
-  const lines = cleanLines(b.lines);
-  if (!lines.length) throw Object.assign(new Error('Add at least one line'), { status: 400 });
+async function sendInvoices(b, origin) {
+  const items = invItems(b, MAX_SEND);
   const settings = await getSettings();
-  const t = totals(lines, b.ship);
-  const token = docToken();
-  const now = new Date().toISOString();
-  let doc;
-  const admin = await updateJSON(`requests/${id}/admin.json`, (a) => {
-    a = a || { status: 'new', price: 0, ship: 0, promised: '', payments: [], notes: '', history: [] };
-    const digits = String(a.number || '').replace(/\D/g, '') || id.slice(-4);
-    const list = kind === 'quote' ? (a.quotes || []) : (a.invoices || []);
-    const n = list.length + 1;
-    const no = kind === 'quote' ? `Q-${digits}-${n}` : (n === 1 ? `INV-${digits}` : `INV-${digits}-${n}`);
-    const days = parseInt(b.days, 10);
-    doc = { no, token, status: 'sent', createdAt: now, lines, ...t, notes: str(b.notes, 1500).trim(),
-      ...(kind === 'quote' ? { validUntil: addDays(Number.isFinite(days) ? days : settings.docs.quoteDays) }
-                           : { dueDate: addDays(Number.isFinite(days) ? days : settings.docs.invoiceDays) }) };
-    const older = list.map((q) => (kind === 'quote' && q.status === 'sent' ? { ...q, status: 'superseded' } : q));
-    const next = { ...a, [kind === 'quote' ? 'quotes' : 'invoices']: [...older, doc], updatedAt: now };
-    if (kind === 'quote' && (a.status || 'new') === 'new') {
-      next.status = 'quoted';
-      next.history = [...(a.history || []), { at: now, status: 'quoted', note: `Quote ${no} sent` }];
+  const mail = await openMail();
+  const results = [];
+  try {
+    for (const it of items) {
+      try {
+        const [{ data: order }, { data: admin }] = await Promise.all([readJSON(`requests/${it.id}/order.json`), readJSON(`requests/${it.id}/admin.json`)]);
+        const doc = order && admin && (admin.invoices || []).find((d) => d.no === it.no);
+        if (!doc) throw new Error('Invoice not found');
+        if (doc.status === 'withdrawn') throw new Error('Withdrawn');
+        const to = String((b.to && b.to[`${it.id}/${it.no}`]) || order.customer?.email || '').trim();
+        if (!EMAIL.test(to)) throw new Error('No email address on this order');
+        const v = invoiceVars(order, admin, doc, settings, origin);
+        await mail.send({ to, subject: fillIn(b.subject, v), text: fillIn(b.text, v), fromName: v.business, replyTo: settings.business?.email });
+        const at = new Date().toISOString();
+        const next = await updateJSON(`requests/${it.id}/admin.json`,
+          (a) => markInvoice(a, it.no, (d) => ({ ...d, emailed: [...(d.emailed || []).slice(-9), { at, to }] })), `Emailed ${it.no} to ${to}`);
+        results.push({ ...it, ok: true, to, admin: next });
+      } catch (e) {
+        results.push({ ...it, ok: false, error: e.message });
+      }
     }
-    return next;
-  }, `${kind === 'quote' ? 'Quote' : 'Invoice'} for ${id}`);
-  await putFile(`links/${token}.json`, Buffer.from(JSON.stringify({ id, kind, no: doc.no, createdAt: now }, null, 1) + '\n'), `Link for ${doc.no}`);
-  return { doc, admin };
+  } finally {
+    await mail.close();
+  }
+  return results;
 }
 
 function cleanPurchase(b, id) {
@@ -566,6 +593,51 @@ export default async (req) => {
         return { ...a, quotes: fix(a.quotes), invoices: fix(a.invoices), updatedAt: new Date().toISOString() };
       }, `Withdrew ${no}`);
       return json({ ok: true, admin });
+    }
+    if (parts[0] === 'invoices' && parts[1] === 'mail' && parts.length === 2 && req.method === 'GET') {
+      return json({ configured: mailConfigured(), from: mailFrom() });
+    }
+    if (parts[0] === 'invoices' && parts[1] === 'send' && parts.length === 2 && req.method === 'POST') {
+      const b = await req.json();
+      if (!mailConfigured()) return json({ error: 'Email is not set up yet', setup: true }, 501);
+      if (!String(b.subject || '').trim() || !String(b.text || '').trim()) return json({ error: 'Write a subject and a message' }, 400);
+      return json({ ok: true, results: await sendInvoices(b, new URL(req.url).origin) });
+    }
+    if (parts[0] === 'invoices' && parts[1] === 'mark-sent' && parts.length === 2 && req.method === 'POST') {
+      const items = invItems(await req.json(), 100), at = new Date().toISOString(), results = [];
+      for (const it of items) {
+        try {
+          const next = await updateJSON(`requests/${it.id}/admin.json`, (a) => {
+            if (!a || !(a.invoices || []).some((d) => d.no === it.no)) throw new Error('Invoice not found');
+            return markInvoice(a, it.no, (d) => ({ ...d, emailed: [...(d.emailed || []).slice(-9), { at, to: '', how: 'manual' }] }));
+          }, `Marked ${it.no} as sent`);
+          results.push({ ...it, ok: true, admin: next });
+        } catch (e) { results.push({ ...it, ok: false, error: e.message }); }
+      }
+      return json({ ok: true, results });
+    }
+    if (parts[0] === 'invoices' && parts[1] === 'payments' && parts.length === 2 && req.method === 'POST') {
+      const b = await req.json();
+      const items = invItems(b, 100);
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10);
+      const method = str(b.method, 20) || 'Card';
+      const byId = {};
+      for (const it of items) if (num(it.amount) > 0) (byId[it.id] ||= []).push(it);
+      if (!Object.keys(byId).length) return json({ error: 'Enter an amount for at least one invoice' }, 400);
+      const results = [];
+      for (const [id, its] of Object.entries(byId)) {
+        try {
+          const next = await updateJSON(`requests/${id}/admin.json`, (a) => {
+            if (!a) throw new Error('No such order');
+            const pays = [...(a.payments || []), ...its.map((it) => ({ date, amount: num(it.amount), method,
+              note: str(b.note, 200).trim() || `Invoice ${it.no}` }))];
+            if (pays.length > 50) throw new Error('This order already has 50 payments');
+            return { ...a, payments: pays, updatedAt: new Date().toISOString() };
+          }, `Payment on ${its.map((x) => x.no).join(', ')}`);
+          results.push(...its.map((it) => ({ ...it, ok: true, admin: next })));
+        } catch (e) { results.push(...its.map((it) => ({ ...it, ok: false, error: e.message }))); }
+      }
+      return json({ ok: true, results });
     }
     if (parts[0] === 'wholesale' && parts.length === 1) {
       const path = 'config/wholesale_prices.json';

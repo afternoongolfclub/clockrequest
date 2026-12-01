@@ -66,6 +66,11 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--green);b
 .gate input{text-align:center;font:600 18px var(--ui);letter-spacing:.06em;padding:13px}
 .gate .btn{width:100%;margin-top:10px;padding:12px}
 .err{color:var(--bad);font-size:13.5px;min-height:1.3em;margin-top:8px}
+.docs{list-style:none;margin:0;padding:0;font-size:13px}.docs li{margin:0 0 4px;white-space:nowrap}
+.docs .st{font-size:11.5px;color:var(--muted)}
+.mini{font:600 12px var(--ui);padding:4px 9px;border-radius:7px;border:1px solid var(--rule);background:var(--paper);color:var(--green);cursor:pointer;margin:2px 4px 0 0}
+table.lines td{border:0;padding:4px 4px}table.lines td.q{width:80px}table.lines td.u{width:110px}table.lines td.x{width:40px}
+.bacts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
 .empty{color:var(--muted);text-align:center;padding:18px;border:1px dashed var(--rule);border-radius:10px;font-size:14px}
 [hidden]{display:none!important}
 </style>
@@ -94,7 +99,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--green);b
   <!-- orders -->
   <section id="v-orders">
     <h1>My orders</h1>
-    <p class="sub">Orders credited to you and orders placed through your clubs' pages. Status updates as the shop works on them.</p>
+    <p class="sub">Orders credited to you and orders placed through your clubs' pages. Status updates as the shop works on them. You can send a club a quote or an invoice from here; the shop sees every one and records the payments.</p>
     <div class="stats" id="stats"></div>
     <div class="card">
       <div class="filters" id="oFilt">
@@ -103,6 +108,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--green);b
       </div>
       <div id="orders"><p class="msg">Loading…</p></div>
     </div>
+    <div class="card" id="docEd" hidden></div>
   </section>
 
   <!-- clubs -->
@@ -166,7 +172,7 @@ const money=n=>"$"+Number(n||0).toLocaleString("en-US",{maximumFractionDigits:0}
 const SIZEL={"516":"516 mm post","440":"440 mm post","363":"363 mm post","wall":"Wall clock"};
 const STATUS={new:"Received",quoted:"Quote sent",approved:"Approved",printing:"Printing",ready:"Ready",delivered:"Delivered",cancelled:"Cancelled"};
 const OPEN=["new","quoted","approved","printing"];
-let ME=null, ORDERS=[], CLUBS=[], SHEETS=[], CLUB=null, NEWCODE="", FILT="open";
+let ME=null, ORDERS=[], CLUBS=[], SHEETS=[], CLUB=null, NEWCODE="", FILT="open", PRICES=null;
 async function api(path,opt){
   const r=await fetch("/api/sales/"+path,Object.assign({headers:{"content-type":"application/json"},credentials:"same-origin"},opt||{}));
   const j=await r.json().catch(()=>({}));
@@ -192,7 +198,8 @@ async function start(){
   try{ ME=await api("me"); }catch(e){ return; }
   $("gate").hidden=true; $("app").hidden=false; $("nav").hidden=false; $("who").hidden=false; $("repName").textContent=ME.rep.name;
   show(["orders","clubs","sheets"].includes(location.hash.slice(1))?location.hash.slice(1):"orders");
-  const [o,c,s]=await Promise.all([api("orders").catch(e=>({error:e.message})),api("clubs").catch(()=>({clubs:[]})),api("sheets").catch(()=>({sheets:[]}))]);
+  const [o,c,s,p]=await Promise.all([api("orders").catch(e=>({error:e.message})),api("clubs").catch(()=>({clubs:[]})),api("sheets").catch(()=>({sheets:[]})),api("prices").catch(()=>({}))]);
+  PRICES=p.wholesale||null;
   if(o.error){ $("orders").innerHTML='<p class="msg">'+esc(o.error)+'</p>'; } else ORDERS=o.orders||[];
   CLUBS=c.clubs||[]; SHEETS=s.sheets||[];
   drawOrders(); drawClubs(); drawSheets();
@@ -210,13 +217,83 @@ function drawOrders(){
   $("orders").innerHTML=!ORDERS.length?'<div class="empty">No orders yet. Orders from your clubs\' pages, and orders the shop credits to you, show up here.</div>':
     !rows.length?'<div class="empty">Nothing here.</div>':
     '<div style="overflow-x:auto"><table><thead><tr><th>Order</th><th>Club</th><th>Clock</th><th class="n">Qty</th><th>Status</th><th>Promised</th><th class="n">Total</th><th></th></tr></thead><tbody>'+
-    rows.map(o=>{ const docs=[]; if(o.quote) docs.push('<a href="'+esc(o.quote.url)+'" target="_blank" rel="noopener">Quote '+esc(o.quote.no)+'</a>'+(o.quote.status==="accepted"?' <span class="small muted">accepted</span>':''));
-      if(o.invoice) docs.push('<a href="'+esc(o.invoice.url)+'" target="_blank" rel="noopener">Invoice '+esc(o.invoice.no)+'</a>');
+    rows.map(o=>{ const docs=(o.docs||[]).filter(d=>d.status!=="superseded").map(d=>'<li><a href="'+esc(d.url)+'" target="_blank" rel="noopener">'+(d.kind==="quote"?"Quote ":"Invoice ")+esc(d.no)+'</a> '+
+        '<span class="st">'+esc(DSTAT[d.status]||d.status)+' · '+esc(d.mine?"you":d.by)+'</span>'+
+        (d.mine&&d.status==="sent"?' <button class="mini" type="button" data-wd="'+esc(o.id)+'|'+esc(d.no)+'">Withdraw</button>':'')+'</li>');
+      docs.unshift('<ul class="docs">'); docs.push('</ul>');
+      if(!o.spec&&o.status!=="cancelled") docs.push('<button class="mini" type="button" data-new="quote" data-id="'+esc(o.id)+'">+ Quote</button><button class="mini" type="button" data-new="invoice" data-id="'+esc(o.id)+'">+ Invoice</button>');
       return '<tr><td><b>'+esc(o.number||"–")+'</b><div class="small muted">'+esc(o.received)+'</div></td><td>'+esc(o.club)+(o.contact?'<div class="small muted">'+esc(o.contact)+'</div>':'')+'</td>'+
         '<td>'+esc(SIZEL[o.size]||o.size)+'<div class="small muted">'+esc(o.lettering)+'</div></td><td class="n">'+o.qty+'</td>'+
         '<td><span class="pill '+esc(o.status)+'">'+esc(STATUS[o.status]||o.status)+'</span>'+(o.location?'<div class="small muted">Printing at '+esc(o.location)+'</div>':'')+'</td>'+
         '<td>'+esc(o.promised||"–")+'</td><td class="n">'+(total(o)?money(total(o)):'<span class="muted">–</span>')+(o.paid&&total(o)?'<div class="small muted">'+(o.paid>=total(o)?'Paid':money(o.paid)+' paid')+'</div>':'')+'</td>'+
-        '<td>'+docs.join("<br>")+'</td></tr>'; }).join("")+'</tbody></table></div>';
+        '<td>'+docs.join("")+'</td></tr>'; }).join("")+'</tbody></table></div>';
+  $("orders").querySelectorAll("[data-new]").forEach(b=>b.addEventListener("click",()=>docEditor(ORDERS.find(o=>o.id===b.dataset.id),b.dataset.new)));
+  $("orders").querySelectorAll("[data-wd]").forEach(b=>b.addEventListener("click",async()=>{
+    if(b.dataset.armed!=="1"){ b.dataset.armed="1"; b.textContent="Withdraw?"; return; }
+    const [id,no]=b.dataset.wd.split("|"); b.disabled=true;
+    try{ await api("orders/"+encodeURIComponent(id)+"/docs/"+encodeURIComponent(no)+"/withdraw",{method:"POST"}); await reloadOrders(); }
+    catch(e){ b.textContent=e.message; }
+  }));
+}
+const DSTAT={sent:"Sent",accepted:"Accepted",superseded:"Replaced",withdrawn:"Withdrawn"};
+async function reloadOrders(){ const o=await api("orders"); ORDERS=o.orders||[]; drawOrders(); }
+const money2=n=>"$"+Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+// starting lines: an invoice copies the accepted quote; otherwise the shop's price, or the club's (or published) price list
+function startLines(o,inv){
+  const acc=(o.docs||[]).find(d=>d.kind==="quote"&&d.status==="accepted"&&d.lines);
+  if(inv&&acc) return {lines:acc.lines.map(l=>({desc:l.desc,qty:l.qty,unit:l.unit})),ship:acc.ship||0};
+  const what=(o.sizeKey==="wall"?"Wall clock 229 mm (9.0 in)":"Post clock "+o.sizeKey+" mm")+", custom lettering — "+(o.lettering||o.club);
+  if(o.price>0) return {lines:[{desc:what,qty:o.qty,unit:Math.round(o.price/o.qty*100)/100}],ship:o.ship||0};
+  const club=CLUBS.find(c=>c.slug===o.clubPage), pr=club&&club.pricing&&club.pricing.prices[o.sizeKey]||PRICES&&PRICES.prices&&PRICES.prices[o.sizeKey];
+  const lines=[{desc:what,qty:o.qty,unit:pr?pr.ws:0}];
+  const setup=club&&club.pricing?club.pricing.setupFee:(PRICES&&PRICES.setupFee)||75;
+  if(!o.reorder&&!(club&&club.setupWaived)) lines.push({desc:"Setup fee, first run of this design",qty:1,unit:setup});
+  (o.customColors||[]).forEach(c=>lines.push({desc:"Custom color: "+String(c).replace(/\s*#[0-9A-Fa-f]{6}/,"").replace(/^PLA (Basic|Matte|Metal) /,"")+" (per order)",qty:1,unit:15}));
+  return {lines,ship:o.ship||0};
+}
+function docEditor(o,kind){
+  const inv=kind==="invoice", ed=$("docEd"), st=startLines(o,inv); let lines=st.lines, ship=st.ship, made=null;
+  const draw=()=>{
+    const sub=lines.reduce((t,l)=>t+(+l.qty||0)*(+l.unit||0),0);
+    if(made){
+      const m=made, subj=(inv?"Invoice ":"Your Club Clocks quote ")+m.no, hi=o.contact?"Hi "+o.contact.split(/\s+/)[0]+", ":"Hi, ";
+      const body=hi+(inv?"here's invoice "+m.no+" for "+o.club+": "+location.origin+m.url+"\nTotal "+money2(m.total)+". Thank you! – "+ME.rep.name
+                       :"your Club Clocks quote "+m.no+" for "+o.club+" is ready: "+location.origin+m.url+"\nTap Accept on the quote to put your clocks in the build queue. – "+ME.rep.name);
+      const ios=/iPhone|iPad|Mac/.test(navigator.userAgent);
+      ed.innerHTML='<h2>'+(inv?"Invoice ":"Quote ")+esc(m.no)+' is ready</h2><p class="note">'+money2(m.total)+' · the shop sees it on the order. Send the link to '+esc(o.contact||o.club)+':</p>'+
+        '<div class="bacts"><a class="btn primary" href="mailto:'+esc(o.email)+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body)+'">Email</a>'+
+        '<a class="btn" href="sms:'+esc(String(o.phone||"").replace(/[^\d+]/g,""))+(ios?"&":"?")+'body='+encodeURIComponent(body)+'">Text</a>'+
+        '<button class="btn" type="button" id="deCopy">Copy link</button><a class="btn" href="'+esc(m.url)+'" target="_blank" rel="noopener">Open</a>'+
+        '<button class="btn" type="button" id="deX">Done</button></div>';
+      $("deCopy").addEventListener("click",()=>navigator.clipboard.writeText(location.origin+m.url).then(()=>{ $("deCopy").textContent="Copied"; },()=>{ $("deCopy").textContent="Copy blocked"; }));
+      $("deX").addEventListener("click",()=>{ ed.hidden=true; });
+      return;
+    }
+    ed.innerHTML='<h2>'+(inv?"New invoice":"New quote")+' · '+esc(o.number||"")+' '+esc(o.club)+'</h2>'+
+      '<table class="lines"><tbody>'+lines.map((l,i)=>'<tr><td><input data-i="'+i+'" data-k="desc" value="'+esc(l.desc)+'" aria-label="Description"></td>'+
+        '<td class="q"><input data-i="'+i+'" data-k="qty" type="number" min="0" step="1" value="'+l.qty+'" aria-label="Quantity"></td>'+
+        '<td class="u"><input data-i="'+i+'" data-k="unit" type="number" min="0" step="0.01" value="'+l.unit+'" aria-label="Unit price"></td>'+
+        '<td class="x"><button class="mini" type="button" data-del="'+i+'" aria-label="Remove line">×</button></td></tr>').join("")+'</tbody></table>'+
+      '<button class="mini" type="button" id="deAdd">+ Line</button>'+
+      '<div class="form2"><div><label class="f" for="deShip">Shipping and handling ($)</label><input id="deShip" type="number" min="0" step="0.01" value="'+(ship||"")+'" placeholder="Not yet"></div>'+
+      '<div><label class="f" for="deDays">'+(inv?"Due in (days)":"Good for (days)")+'</label><input id="deDays" type="number" min="0" max="365" placeholder="Shop default"></div>'+
+      '<div class="wide"><label class="f" for="deNotes">Note to the customer (optional)</label><input id="deNotes" maxlength="1500"></div></div>'+
+      '<div class="bacts"><b>Total '+money2(sub+(+ship||0))+'</b><span style="flex:1"></span><button class="btn primary" type="button" id="deGo">Create '+kind+'</button><button class="btn" type="button" id="deX">Cancel</button></div><p class="err" id="deMsg"></p>';
+    ed.querySelectorAll("[data-k]").forEach(el=>el.addEventListener("change",()=>{ const l=lines[+el.dataset.i]; l[el.dataset.k]=el.dataset.k==="desc"?el.value:(+el.value||0); const n=$("deNotes").value; draw(); $("deNotes").value=n; }));
+    ed.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>{ lines.splice(+b.dataset.del,1); draw(); }));
+    $("deAdd").addEventListener("click",()=>{ lines.push({desc:"",qty:1,unit:0}); draw(); });
+    $("deShip").addEventListener("change",e=>{ ship=+e.target.value||0; draw(); });
+    $("deX").addEventListener("click",()=>{ ed.hidden=true; });
+    $("deGo").addEventListener("click",async()=>{
+      $("deGo").disabled=true; $("deMsg").textContent="";
+      try{
+        const d=$("deDays").value, body={lines,ship,notes:$("deNotes").value}; if(d!=="") body.days=+d;
+        const r=await api("orders/"+encodeURIComponent(o.id)+"/"+(inv?"invoices":"quotes"),{method:"POST",body:JSON.stringify(body)});
+        made=r.doc; draw(); reloadOrders().catch(()=>{});
+      }catch(e){ $("deMsg").textContent=e.message; $("deGo").disabled=false; }
+    });
+  };
+  ed.hidden=false; draw(); ed.scrollIntoView({behavior:"smooth",block:"start"});
 }
 document.querySelectorAll("#oFilt button").forEach(b=>b.addEventListener("click",()=>{ FILT=b.dataset.f;
   document.querySelectorAll("#oFilt button").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false")); drawOrders(); }));
