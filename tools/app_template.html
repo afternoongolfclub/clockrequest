@@ -1377,18 +1377,17 @@ var COST={
   sizes:{"516":{label:"516 mm (20.3 in)", g:{body:388.4, accent:20.5, dial:24.5, black:1.9, purge:42.3}},
          "440":{label:"440 mm (17.3 in)", g:{body:286.9, accent:13.5, dial:20.0, black:1.7, purge:36.6}},
          "363":{label:"363 mm (14.3 in)", g:{body:192.5, accent:8.4,  dial:16.4, black:1.5, purge:31.9}}},
-  fil:[{k:"body",  label:"Housing, post and base", rate:20},
-       {k:"accent",label:"Gold trim and lettering", rate:20},
-       {k:"dial",  label:"Dial", rate:20},
-       {k:"black", label:"Numerals and hands", rate:20},
-       {k:"purge", label:"Color-change purge", rate:20}],
+  fil:[{k:"body",  label:"Housing, post and base", rate:16},
+       {k:"accent",label:"Gold trim and lettering", rate:16},
+       {k:"dial",  label:"Dial", rate:16},
+       {k:"black", label:"Numerals and hands", rate:16},
+       {k:"purge", label:"Color-change purge", rate:16}],
   other:[{k:"mech", label:"Clock movement (MH011)", v:3.00},
-         {k:"batt", label:"Battery",                v:0.35},
+         {k:"batt", label:"Battery",                v:0.50},
          {k:"ballast",label:"Ballast (steel BBs or sand)", v:0.00},
-         {k:"glue", label:"CA glue",                v:0.05},
-         {k:"box",  label:"Box and packing",        v:1.50},
-         {k:"power",label:"Electricity",            v:0.18}],
-  scrap:5, margin:60, batch:1, size:"516"
+         {k:"glue", label:"CA glue",                v:0.00},
+         {k:"power",label:"Electricity",            v:0.18}],   // boxes and packing are part of shipping and handling
+  scrap:5, margin:72, batch:1, size:"516"
 };
 function num(v){ var n=parseFloat(v); return (isFinite(n)&&n>=0)?n:0; }
 function money(n){ return "$"+(Math.round(n*100)/100).toFixed(2); }

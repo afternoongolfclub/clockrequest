@@ -351,6 +351,7 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
     <div class="card" style="margin-top:14px">
       <h2>Everything else, per clock</h2>
       <div id="costOther"></div>
+      <p class="note">Boxes and packing aren't counted here: they're part of the shipping and handling you charge on each order. Log what you buy under Purchases → Boxes and packing.</p>
     </div>
     <div style="display:flex;gap:10px;align-items:center;margin-top:14px">
       <button class="btn primary" id="costSave" type="button">Save costing</button>
@@ -394,11 +395,12 @@ const CATL=Object.fromEntries(CATS);
 /* ---------- costing model (same figures as the order site's Costing tab) ---------- */
 const DEFAULT_COST={
   grams:{"516":{body:388.4,accent:20.5,dial:24.5,black:1.9,purge:42.3},"440":{body:286.9,accent:13.5,dial:20.0,black:1.7,purge:36.6},"363":{body:192.5,accent:8.4,dial:16.4,black:1.5,purge:31.9}},
-  fil:[{k:"body",label:"Housing, post and base",rate:20},{k:"accent",label:"Gold trim and lettering",rate:20},
-       {k:"dial",label:"Dial",rate:20},{k:"black",label:"Numerals and hands",rate:20},{k:"purge",label:"Color-change purge",rate:20}],
-  other:[{k:"mech",label:"Clock movement (MH011)",v:3.00},{k:"batt",label:"Battery",v:0.35},{k:"ballast",label:"Ballast (steel BBs or sand)",v:0},
-         {k:"glue",label:"CA glue",v:0.05},{k:"box",label:"Box and packing",v:1.50},{k:"power",label:"Electricity",v:0.18}],
-  scrap:5, margin:60, batch:1
+  fil:[{k:"body",label:"Housing, post and base",rate:16},{k:"accent",label:"Gold trim and lettering",rate:16},
+       {k:"dial",label:"Dial",rate:16},{k:"black",label:"Numerals and hands",rate:16},{k:"purge",label:"Color-change purge",rate:16}],
+  // boxes and packing are not here: they are part of shipping and handling, charged on each order
+  other:[{k:"mech",label:"Clock movement (MH011)",v:3.00},{k:"batt",label:"Battery",v:0.50},{k:"ballast",label:"Ballast (steel BBs or sand)",v:0},
+         {k:"glue",label:"CA glue",v:0},{k:"power",label:"Electricity",v:0.18}],
+  scrap:5, margin:72, batch:1
 };
 let COST=JSON.parse(JSON.stringify(DEFAULT_COST)), costSize="516";
 function mergeCost(c){
