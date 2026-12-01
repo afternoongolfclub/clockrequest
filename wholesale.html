@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Wholesale pricing · Club Clocks by Afternoon Golf Club</title>
+<title>Wholesale Pricing · Club Clocks by Afternoon Golf Club</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="description" content="Wholesale pricing for Club Clocks custom golf post clocks, for golf shops and clubs.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -74,6 +74,30 @@ tr.total td{font-weight:700;color:var(--green);border-bottom:0;border-top:1px so
 .cta a{display:inline-block;background:var(--brass);color:#1C2620;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:9px;white-space:nowrap}
 .cta a:focus-visible{outline:3px solid var(--cream);outline-offset:2px}
 .foot{padding:16px 40px 26px;font-size:12.5px;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+/* Print or save as PDF: one letter page. The button switches to this compact letter-width layout (body.pm),
+   shrinks it to fit if needed, then prints. */
+body.pm .sheet{width:7.8in;max-width:none;margin:0;box-shadow:none;border-radius:0}
+body.pm .top{padding:12px 18px}body.pm .top img{height:40px}body.pm .top .tag b{font-size:20px}body.pm .top .tag span{font-size:11px}
+body.pm .body{padding:12px 6px 0}
+body.pm .lede{font-size:12px;margin-bottom:10px}
+body.pm h2{font-size:14px;margin-bottom:5px}
+body.pm section{margin-top:10px}
+body.pm .lineup{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:4px}
+body.pm .clock{padding:8px 8px 7px}
+body.pm .clock .pic{height:122px;margin-bottom:6px}
+body.pm .clock img{transform:scale(.55);transform-origin:bottom center}
+body.pm .clock h3{font-size:13px}body.pm .clock .sz{font-size:9.5px;margin-bottom:5px;line-height:1.3}
+body.pm .clock .price{font-size:20px}body.pm .clock .per{font-size:10px;margin:2px 0 4px}body.pm .clock .msrp{font-size:10.5px;padding-top:5px}
+body.pm .small{font-size:10.5px}
+body.pm .setup{padding:7px 12px;gap:2px 14px}body.pm .setup .fee{font-size:19px}body.pm .setup .fee small{font-size:10px}
+body.pm .setup h3{font-size:12.5px}body.pm .setup ul{font-size:11px;margin-top:2px}body.pm .setup li{margin:0}
+body.pm .ex{gap:10px}body.pm .ex .card h3{font-size:12.5px;margin:6px 8px 0}body.pm .ex .card p{font-size:10.5px;margin:0 8px 2px}
+body.pm table{font-size:11.5px}body.pm th,body.pm td{padding:3px 8px}
+body.pm .incl{gap:2px 20px;font-size:11px}
+body.pm .terms{font-size:11px}body.pm .terms li{margin:1px 0}
+body.pm .cta{margin-top:10px;padding:8px 14px}body.pm .cta b{font-size:13.5px}body.pm .cta span{font-size:11px}body.pm .cta a{padding:6px 12px;font-size:12px}
+body.pm .foot{padding:6px 6px 0;font-size:10px}
+body.pm .oooNote{font-size:11px;padding:6px 10px;margin-bottom:8px}
 .printbtn{font:600 13px var(--ui);background:none;border:1px solid var(--rule);border-radius:8px;padding:7px 12px;color:var(--ink-2);cursor:pointer}
 @media (max-width:700px){
   .sheet{margin:0;border-radius:0;box-shadow:none}
@@ -106,7 +130,7 @@ tr.total td{font-weight:700;color:var(--green);border-bottom:0;border-top:1px so
 <main class="sheet">
   <header class="top">
     <img src="/logo-light.svg" alt="Club Clocks by Afternoon Golf Club">
-    <div class="tag"><b>Wholesale pricing</b><span>For golf shops and clubs · November 2026</span></div>
+    <div class="tag"><b>Wholesale Pricing</b><span>For golf shops and clubs · November 2026</span></div>
   </header>
 
   <div class="body">
@@ -235,9 +259,20 @@ tr.total td{font-weight:700;color:var(--green);border-bottom:0;border-top:1px so
 
   <footer class="foot">
     <span>Club Clocks by Afternoon Golf Club</span>
-    <button class="printbtn" type="button" onclick="window.print()">Print or save as PDF</button>
+    <button class="printbtn" type="button" id="printBtn">Print or save as PDF</button>
   </footer>
 </main>
+<script>
+/* fit on one letter page: 11in less .9in of margins, at 96 px per inch, with a little room for print layout */
+(function(){
+  var sh=document.querySelector(".sheet");
+  function fit(){ sh.style.zoom=""; document.body.classList.add("pm"); var h=sh.getBoundingClientRect().height, avail=(11-0.9)*96*0.94; if(h>avail) sh.style.zoom=(avail/h).toFixed(3); }
+  function unfit(){ document.body.classList.remove("pm"); sh.style.zoom=""; }
+  window.fitPage=fit; window.unfitPage=unfit;
+  window.addEventListener("afterprint",unfit);
+  document.getElementById("printBtn").addEventListener("click",function(){ fit(); window.print(); setTimeout(unfit,1500); });
+})();
+</script>
 <script>
 /* Prices come from the list published in the shop admin (Costing → Refresh wholesale prices).
    The numbers written above are the fallback if that list can't be loaded. */

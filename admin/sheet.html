@@ -104,15 +104,36 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--brass);outline-o
   .clock img{max-height:170px;max-width:76px;height:auto!important}
   .for .dates{text-align:left}
 }
+/* the printed sheet (Save as PDF) is one letter page: the button switches the sheet to this compact
+   letter-width layout (body.pm), shrinks it to fit if it is still too long, then prints */
+body.pm .sheet{width:7.8in;max-width:none;box-shadow:none;border-radius:0;margin:0}
+ body.pm .s-top{padding:12px 18px}body.pm .s-top img{height:40px}body.pm .s-top .tag b{font-size:20px}body.pm .s-top .tag span{font-size:11px}
+ body.pm .s-body{padding:12px 4px 0}
+ body.pm .for{padding-bottom:8px;margin-bottom:8px}body.pm .for .who{font-size:17px}body.pm .for .sub,body.pm .for .dates{font-size:11.5px}
+ body.pm .s-msg{font-size:12px;margin-bottom:10px;line-height:1.4}
+ body.pm .s-body h3{font-size:14px;margin-bottom:5px}
+ body.pm .lineup{gap:8px;margin-bottom:4px}
+ body.pm .clock{padding:8px 8px 7px}
+ body.pm .clock .pic{height:122px!important;margin-bottom:6px}
+ body.pm .clock img{transform:scale(.55);transform-origin:bottom center}
+ body.pm .clock h4{font-size:13px}body.pm .clock .d{font-size:9.5px;margin-bottom:5px;line-height:1.3}
+ body.pm .clock .p{font-size:20px}body.pm .clock .per{font-size:10px;margin:2px 0 4px}body.pm .clock .was{font-size:10px}body.pm .clock .r{font-size:10.5px;padding-top:5px}
+ body.pm .s-small{font-size:10.5px}
+ body.pm .s-sec{margin-top:9px}
+ body.pm .setup{padding:7px 12px;gap:2px 14px}body.pm .setup .fee{font-size:19px}body.pm .setup .fee small,body.pm .setup .fee .disc{font-size:10px}
+ body.pm .setup .h{font-size:12.5px}body.pm .setup p{font-size:11px;margin-top:2px}
+ body.pm .s-sec table{font-size:11.5px!important}body.pm .s-sec td{padding:2px 0!important}
+ body.pm .terms{font-size:11px}body.pm .terms li{margin:1px 0}
+ body.pm .cta{margin-top:9px;padding:8px 14px}body.pm .cta b{font-size:13.5px}body.pm .cta span{font-size:11px}
+ body.pm .s-foot{padding:6px 4px 0;font-size:10px}
 @media print{
-  @page{size:letter;margin:.4in}
-  body{background:#fff}
+  @page{size:letter;margin:.35in}
+  html,body{background:#fff}
   .bar,.form{display:none!important}
   .wrap{display:block;padding:0;max-width:none}
   .sheet{box-shadow:none;border-radius:0;max-width:none}
   .s-top,.setup,.cta,.clock{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .s-body{padding:20px 6px 0}.s-top{padding:18px 22px}.s-foot{padding:10px 6px 0}
-  .lineup,.setup,.cta,.s-sec,.for{break-inside:avoid}
+}
 }
 </style>
 </head>
@@ -244,7 +265,7 @@ function draw(){
   const ex=on[0], exQty=6;
   const terms=s.terms.split("\n").map(t=>t.trim()).filter(Boolean);
   $("sheet").innerHTML=
-    '<div class="s-top"><img src="/logo-light.svg" alt="Club Clocks by Afternoon Golf Club"><div class="tag"><b>Wholesale pricing</b><span>Prepared for '+esc(s.customer||"your club")+'</span></div></div>'+
+    '<div class="s-top"><img src="/logo-light.svg" alt="Club Clocks by Afternoon Golf Club"><div class="tag"><b>Wholesale Pricing</b><span>Prepared for '+esc(s.customer||"your club")+'</span></div></div>'+
     '<div class="s-body">'+
       '<div class="for"><div><div class="lbl">Prepared for</div><div class="who">'+esc(s.customer||"Your club here")+'</div>'+
         '<div class="sub">'+[s.contact,s.email].filter(Boolean).map(esc).join(" · ")+'</div></div>'+
@@ -303,10 +324,18 @@ $("delBtn").addEventListener("click",async()=>{
   catch(e){ $("msg").textContent="Not deleted: "+e.message; }
   delete b.dataset.armed; b.textContent="Delete";
 });
+// fit the sheet on one letter page: 11in less .7in of margins, at 96 px per inch
+function fitPage(){
+  const sh=$("sheet"); sh.style.zoom=""; document.body.classList.add("pm");
+  const h=sh.getBoundingClientRect().height, avail=(11-0.7)*96-4;
+  if(h>avail*0.94) sh.style.zoom=(avail*0.94/h).toFixed(3);   // a little room: print layout runs slightly taller than screen
+}
+function unfit(){ document.body.classList.remove("pm"); $("sheet").style.zoom=""; }
+window.addEventListener("afterprint",unfit);
 $("pdf").addEventListener("click",()=>{
   read(); const t=document.title;
-  document.title="Club Clocks wholesale pricing - "+(CUR.customer||"customer")+(CUR.date?" - "+CUR.date:"");   // the PDF's file name
-  window.print(); setTimeout(()=>{ document.title=t; },1000);
+  document.title="Club Clocks Wholesale Pricing - "+(CUR.customer||"customer")+(CUR.date?" - "+CUR.date:"");   // the PDF's file name
+  fitPage(); window.print(); setTimeout(()=>{ document.title=t; unfit(); },1500);
 });
 
 (async()=>{
