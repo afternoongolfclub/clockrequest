@@ -433,7 +433,7 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
           <div class="wide"><label class="f" for="ceEmail">Email</label><input id="ceEmail" type="email" maxlength="120"></div>
           <div class="wide"><label class="f" for="ceWelcome">Welcome line on their page (optional)</label><input id="ceWelcome" maxlength="400"></div>
           <div class="wide"><label class="f" for="ceCode">Access code <span class="note" id="ceCodeState"></span></label>
-            <input id="ceCode" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Type a new code to set or change it"></div>
+            <input id="ceCode" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Type a new code, then press Save now"></div>
         </div>
         <h2 style="margin-top:16px">Their prices</h2>
         <p class="note" style="margin:-4px 0 8px">Leave blank to use your published wholesale list.</p>
@@ -445,7 +445,7 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
         <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><select id="ceAddFrom" style="flex:1;min-width:180px"></select><button class="btn" id="ceAdd" type="button">Save design from order</button></div>
         <div><label class="f" for="ceNotes" style="margin-top:12px">Notes (only you see these)</label><textarea id="ceNotes" rows="2" maxlength="2000"></textarea></div>
         <div style="display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap">
-          <button class="btn primary" id="ceSave" type="button">Save club</button>
+          <button class="btn primary" id="ceSave" type="button">Save now</button>
           <span id="ceShare"></span>
           <span class="note" id="ceMsg"></span>
         </div>
@@ -741,7 +741,19 @@ $("q").addEventListener("input",e=>{ query=e.target.value; renderOrders(); });
 $("reload").addEventListener("click",load);
 
 /* ---------- one order ---------- */
-let CUR=null, DIRTY=false;
+/* ---------- autosave: each editor saves itself a moment after you stop typing ---------- */
+function autoSaver(run,ms){
+  let t=null, busy=false, again=false;
+  const go=async()=>{ t=null; if(busy){ again=true; return; } busy=true; try{ await run(); }catch(e){} busy=false; if(again){ again=false; go(); } };
+  return { kick(){ clearTimeout(t); t=setTimeout(go,ms||1200); }, async flush(){ if(t){ clearTimeout(t); await go(); } else if(busy){ await new Promise(r=>{ const w=setInterval(()=>{ if(!busy){ clearInterval(w); r(); } },100); }); } } };
+}
+// redraw without losing the field you're typing in
+function keepFocus(fn){
+  const a=document.activeElement, id=a&&a.id, ss=a&&a.selectionStart, se=a&&a.selectionEnd; fn();
+  const el=id&&document.getElementById(id);
+  if(el&&el!==document.activeElement&&!el.closest("[hidden]")){ el.focus({preventScroll:true}); try{ el.setSelectionRange(ss,se); }catch(_){} }
+}
+let CUR=null, DIRTY=false, EDITS=0;
 async function openOrder(id){
   const o=ORDERS.find(x=>x.id===id); if(!o) return;
   CUR={id, o, admin:JSON.parse(JSON.stringify(o.admin||{status:"new",price:0,payments:[],notes:"",promised:""})), brief:"", loadedAt:(o.admin&&o.admin.updatedAt)||""};
@@ -760,7 +772,8 @@ async function openOrder(id){
 }
 function closeOrder(fromPop){
   if($("sheet").hidden) return;
-  if(DIRTY&&!window.confirmClose){ $("dMsg").innerHTML='<b style="color:var(--warn)">Unsaved changes.</b> Save, or press ← Orders again to discard.'; window.confirmClose=true; return; }
+  if(DIRTY&&!window.confirmClose){ $("dMsg").textContent="Saving…"; ORDER_AUTO.flush().then(()=>{ if(!DIRTY){ window.confirmClose=true; closeOrder(fromPop); }
+    else { $("dMsg").innerHTML='<b style="color:var(--warn)">Couldn\'t save.</b> Press Save to try again, or ← Orders again to leave without saving.'; window.confirmClose=true; } }); return; }
   window.confirmClose=false; $("sheet").hidden=true; document.body.style.overflow=""; CUR=null;
   if(!fromPop){ try{ if(location.hash.startsWith("#order-")) history.back(); }catch(e){} }
 }
@@ -890,18 +903,23 @@ function renderOrder(){
   $("dNotes").addEventListener("input",e=>{ a.notes=e.target.value; dirty(); });
   $("dCopy").addEventListener("click",()=>{ navigator.clipboard.writeText(CUR.brief).then(()=>$("dCopied").textContent="Copied.",()=>$("dCopied").textContent="Copy was blocked: open Show the brief and copy it."); });
 }
-function dirty(){ DIRTY=true; window.confirmClose=false; $("dMsg").textContent="Unsaved changes"; }
-$("dSave").addEventListener("click",async()=>{
-  if(!CUR) return; const btn=$("dSave"); btn.disabled=true; $("dMsg").textContent="Saving…";
+function dirty(){ DIRTY=true; EDITS++; window.confirmClose=false; $("dMsg").textContent="Saving soon…"; ORDER_AUTO.kick(); }
+async function saveOrder(){
+  if(!CUR||!DIRTY) return; const me=CUR, v=EDITS, btn=$("dSave"); btn.disabled=true; $("dMsg").textContent="Saving…";
   try{
-    const r=await api("orders/"+encodeURIComponent(CUR.id),{method:"PUT",body:JSON.stringify(Object.assign({},CUR.admin,{_loadedAt:CUR.loadedAt||""}))});
-    CUR.admin=r.admin; CUR.o.admin=r.admin; CUR.loadedAt=r.admin.updatedAt; DIRTY=false; $("dMsg").textContent="Saved."; renderOrder(); renderDash(); renderOrders();
+    const r=await api("orders/"+encodeURIComponent(me.id),{method:"PUT",body:JSON.stringify(Object.assign({},me.admin,{_loadedAt:me.loadedAt||""}))});
+    me.loadedAt=r.admin.updatedAt;
+    if(CUR===me&&EDITS!==v){ me.admin.updatedAt=r.admin.updatedAt; me.o.admin=Object.assign({},me.admin); ORDER_AUTO.kick(); }   // more typed while saving: keep it, save again
+    else { me.admin=r.admin; me.o.admin=r.admin; if(CUR===me){ DIRTY=false; $("dMsg").textContent="All changes saved."; keepFocus(renderOrder); } }
+    renderDash(); renderOrders();
   }catch(e){
     if(e.status===409&&e.body&&e.body.admin){ CUR.o.admin=e.body.admin; DIRTY=false; const id=CUR.id; $("sheet").hidden=true; CUR=null; openOrder(id).then(()=>{ $("dMsg").textContent=e.message; }); renderDash(); renderOrders(); }
-    else $("dMsg").textContent="Not saved: "+e.message;
+    else $("dMsg").textContent="Not saved: "+e.message+". It will try again when you make another change, or press Save.";
   }
   btn.disabled=false;
-});
+}
+const ORDER_AUTO=autoSaver(saveOrder,1200);
+$("dSave").addEventListener("click",()=>{ DIRTY=true; ORDER_AUTO.flush().then(saveOrder); });
 
 /* ---------- quotes and invoices ---------- */
 let SETTINGS={business:{name:"Club Clocks by Afternoon Golf Club",owner:"Rudy",email:"afternoongolfclub@gmail.com",phone:"",site:"clocks.afternoongolfclub.com",address:""},
@@ -1011,18 +1029,20 @@ $("oDefault").addEventListener("click",()=>{
   const f=$("oFrom").value, u=$("oUntil").value;
   $("oMsg").value="We're away"+(f?" from "+fmtDay(f):"")+(u?" until "+fmtDay(u):"")+", so production is paused. You can still order and accept quotes; we'll start building as soon as we're back"+(u?" and confirm your timing then":"")+". Thanks for your patience!";
 });
-async function saveSettings(){
+async function saveSettings(auto){
   const s={business:{name:$("sbName").value,owner:$("sbOwner").value,email:$("sbEmail").value,phone:$("sbPhone").value,site:$("sbSite").value,address:$("sbAddr").value},
     docs:{quoteDays:+$("sdQDays").value,invoiceDays:+$("sdIDays").value,quoteTerms:$("sdQTerms").value,payment:$("sdPay").value,invoiceTerms:$("sdITerms").value},
     ooo:{on:$("oOn").checked,from:$("oFrom").value,until:$("oUntil").value,message:$("oMsg").value.trim()}};
-  if(s.ooo.on&&!s.ooo.message){ $("setMsg").textContent="Write the message customers will see (or use Write the message for me)."; show("set"); $("oMsg").focus(); return; }
+  if(s.ooo.on&&!s.ooo.message){ if(auto===true) return; $("setMsg").textContent="Write the message customers will see (or use Write the message for me)."; show("set"); $("oMsg").focus(); return; }
   $("setSave").disabled=true; $("setMsg").textContent="Saving…";
-  try{ const r=await api("settings",{method:"PUT",body:JSON.stringify({settings:s})}); SETTINGS=r.settings; fillSettings();
+  try{ const r=await api("settings",{method:"PUT",body:JSON.stringify({settings:s})}); SETTINGS=r.settings; if(auto===true){ if(typeof renderDash==="function") renderDash(); } else keepFocus(fillSettings);
     $("setMsg").textContent=oooLive()?"Saved. Out of office is on: customers see your message within a minute.":"Saved."; }
   catch(e){ $("setMsg").textContent="Not saved: "+e.message; }
   $("setSave").disabled=false;
 }
-$("setSave").addEventListener("click",saveSettings);
+$("setSave").addEventListener("click",()=>saveSettings());
+const SET_AUTO=autoSaver(()=>saveSettings(true),1500);
+["input","change"].forEach(ev=>$("v-set").addEventListener(ev,e=>{ if(e.target.matches("input,textarea,select")){ $("setMsg").textContent="Saving soon…"; SET_AUTO.kick(); } }));
 
 /* ---------- new orders made here: duplicate (reorder) and spec ---------- */
 const localStamp=()=>{ const n=new Date(); return ymd(n).replace(/-/g,"")+"-"+pad(n.getHours())+pad(n.getMinutes())+pad(n.getSeconds()); };
@@ -1282,6 +1302,8 @@ $("wsRefresh").addEventListener("click",async()=>{
 ["cScrap","cMargin","cBatch"].forEach(id=>$(id).addEventListener("input",e=>{ const k={cScrap:"scrap",cMargin:"margin",cBatch:"batch"}[id];
   COST[k]=k==="batch"?Math.max(1,Math.round(+e.target.value)||1):(+e.target.value||0); costOut(); }));
 document.querySelectorAll("#costSize button").forEach(b=>b.addEventListener("click",()=>{ costSize=b.dataset.k; renderCost(); }));
+const COST_AUTO=autoSaver(()=>$("costSave").click(),1500);
+["input","change"].forEach(ev=>$("v-cost").addEventListener(ev,e=>{ if(e.target.closest("#wsTable,#wsUseMine")||!e.target.matches("input,textarea,select")) return; $("costMsg").textContent="Saving soon…"; COST_AUTO.kick(); }));
 $("costSave").addEventListener("click",async()=>{
   $("costSave").disabled=true; $("costMsg").textContent="Saving…";
   try{ await api("costing",{method:"PUT",body:JSON.stringify({costing:{grams:COST.grams,fil:COST.fil.map(r=>({k:r.k,rate:r.rate})),
@@ -1294,13 +1316,15 @@ $("costSave").addEventListener("click",async()=>{
 let CLUB=null, NEWCODE="";
 const clubUrl=c=>"https://"+((SETTINGS.business&&SETTINGS.business.site)||"clocks.afternoongolfclub.com").replace(/^https?:\/\//,"").replace(/\/$/,"")+"/club/"+c.slug;
 const orderOpts=()=>ORDERS.filter(o=>!isSpec(o)&&o.order&&o.order.size).map(o=>'<option value="'+esc(o.id)+'">'+esc((onum(o)?onum(o)+" · ":"")+club(o)+" · "+(o.order.club_name||"")+" · "+SIZEL[size(o)])+'</option>').join("");
-function renderClubs(){
+function renderClubs(){ renderClubList();
+  $("cNewFrom").innerHTML=orderOpts(); $("ceAddFrom").innerHTML='<option value="">Pick an order…</option>'+orderOpts();
+  if(CLUB){ const fresh=CLUBS.find(c=>c.slug===CLUB.slug); if(fresh) fillClub(fresh); }
+}
+function renderClubList(){
   $("clubList").innerHTML=CLUBS.length?CLUBS.map(c=>'<li data-slug="'+esc(c.slug)+'"><span><b>'+esc(c.name)+'</b><br><span class="note">/club/'+esc(c.slug)+' · '+
     (c.designs||[]).length+' design'+((c.designs||[]).length===1?'':'s')+' · '+(c.orders||[]).length+' order'+((c.orders||[]).length===1?'':'s')+'</span></span>'+
     '<span>'+(c.active===false?'<span class="pill cancelled">Off</span>':c.hasCode?'<span class="pill delivered">Live</span>':'<span class="pill new">Needs a code</span>')+'</span></li>').join(""):'<li class="empty" style="cursor:default">No club pages yet.</li>';
-  $("clubList").querySelectorAll("li[data-slug]").forEach(li=>li.addEventListener("click",()=>openClub(li.dataset.slug)));
-  $("cNewFrom").innerHTML=orderOpts(); $("ceAddFrom").innerHTML='<option value="">Pick an order…</option>'+orderOpts();
-  if(CLUB){ const fresh=CLUBS.find(c=>c.slug===CLUB.slug); if(fresh) fillClub(fresh); }
+  $("clubList").querySelectorAll("li[data-slug]").forEach(li=>li.addEventListener("click",()=>CLUB_AUTO.flush().then(()=>openClub(li.dataset.slug))));
 }
 function openClub(slug){ NEWCODE=""; const c=CLUBS.find(x=>x.slug===slug); if(c){ fillClub(c); $("clubEd").scrollIntoView({behavior:"smooth",block:"start"}); } }
 function fillClub(c){
@@ -1320,7 +1344,7 @@ function drawDesigns(){
     esc(SIZEL[d.size]||d.size)+' · '+esc(d.club_name||"")+(d.lower_line?' / '+esc(d.lower_line):'')+(d.fromOrder?' · from '+esc((ORDERS.find(o=>o.id===d.fromOrder)&&onum(ORDERS.find(o=>o.id===d.fromOrder)))||d.fromOrder):'')+'</span></span>'+
     '<button class="btn" type="button" data-rm="'+i+'">Remove</button></li>').join(""):'<li class="empty" style="cursor:default;padding:12px">No saved designs yet. They\'re added when the club orders, or save one from an order below.</li>';
   $("ceDesigns").querySelectorAll(".dName").forEach(el=>el.addEventListener("input",()=>{ CLUB.designs[+el.dataset.i].name=el.value; }));
-  $("ceDesigns").querySelectorAll("[data-rm]").forEach(b=>b.addEventListener("click",()=>{ CLUB.designs.splice(+b.dataset.rm,1); drawDesigns(); $("ceMsg").textContent="Removed. Save to keep the change."; }));
+  $("ceDesigns").querySelectorAll("[data-rm]").forEach(b=>b.addEventListener("click",()=>{ CLUB.designs.splice(+b.dataset.rm,1); drawDesigns(); $("ceMsg").textContent="Saving soon…"; CLUB_AUTO.kick(); }));
 }
 function drawShare(){
   const c=CLUB, b=SETTINGS.business||{}, hi=firstName(c.contact)?"Hi "+firstName(c.contact)+", ":"Hi, ";
@@ -1332,8 +1356,9 @@ function drawShare(){
     '<button class="btn" type="button" id="ceCopy">Copy link</button>':'';
   const cp=$("ceCopy"); if(cp) cp.addEventListener("click",()=>{ navigator.clipboard.writeText(clubUrl(c)).then(()=>{ $("ceMsg").textContent="Link copied."; }); });
 }
-$("ceSave").addEventListener("click",async()=>{
-  const code=$("ceCode").value.trim(), prices={};
+async function saveClub(withCode){
+  if(!CLUB) return; const me=CLUB.slug;
+  const code=withCode?$("ceCode").value.trim():"", prices={};
   ["516","440","363","wall"].forEach(k=>{ const v=+$("cep_"+k).value; if(v>0) prices[k]={ws:Math.round(v),rt:Math.round(v)*2}; });
   $("ceSave").disabled=true; $("ceMsg").textContent="Saving…";
   try{
@@ -1341,11 +1366,18 @@ $("ceSave").addEventListener("click",async()=>{
       email:$("ceEmail").value.trim(),welcome:$("ceWelcome").value.trim(),notes:$("ceNotes").value,code:code||null,prices,setupWaived:$("ceWaive").checked,
       active:$("ceActive").checked,designs:(CLUB.designs||[]).map(d=>({id:d.id,name:d.name}))})});
     if(code) NEWCODE=code;
-    CLUBS=CLUBS.map(c=>c.slug===r.club.slug?r.club:c); fillClub(r.club); renderClubs();
-    $("ceMsg").textContent=code?"Saved. The new code works now; send it with the link.":"Saved.";
+    CLUBS=CLUBS.map(c=>c.slug===r.club.slug?r.club:c);
+    if(withCode){ fillClub(r.club); renderClubs(); }
+    else if(CLUB&&CLUB.slug===me){ Object.assign(CLUB,{hasCode:r.club.hasCode,codeSetAt:r.club.codeSetAt,name:r.club.name,contact:r.club.contact,email:r.club.email,phone:r.club.phone,active:r.club.active});
+      $("ceTitle").textContent=r.club.name; drawShare(); renderClubList(); }
+    $("ceMsg").textContent=code?"Saved. The new code works now; send it with the link.":"All changes saved."+($("ceCode").value.trim()?" Press Save now to set the new code.":"");
   }catch(e){ $("ceMsg").textContent="Not saved: "+e.message; }
   $("ceSave").disabled=false;
-});
+}
+const CLUB_AUTO=autoSaver(()=>saveClub(false),1200);
+$("ceCode").addEventListener("input",()=>{ $("ceMsg").textContent=$("ceCode").value.trim()?"Press Save now to set the new code.":""; });
+$("ceSave").addEventListener("click",()=>CLUB_AUTO.flush().then(()=>saveClub(true)));
+["input","change"].forEach(ev=>$("clubEd").addEventListener(ev,e=>{ if(!e.target.matches("input,textarea,select")||e.target.closest("#ceCode,#ceAddFrom")) return; $("ceMsg").textContent="Saving soon…"; CLUB_AUTO.kick(); }));
 $("ceAdd").addEventListener("click",async()=>{
   const id=$("ceAddFrom").value; if(!id) return;
   $("ceMsg").textContent="Saving the design…";
@@ -1370,6 +1402,8 @@ function show(v){
 }
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>show(b.dataset.v)));
 window.addEventListener("beforeunload",e=>{ if(DIRTY||BDIRTY){ e.preventDefault(); e.returnValue=""; } });
+// leaving the tab or app: save anything still waiting
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") [ORDER_AUTO,SET_AUTO,COST_AUTO,CLUB_AUTO].forEach(x=>x.flush()); });
 
 load();
 }

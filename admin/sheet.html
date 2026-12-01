@@ -348,20 +348,33 @@ function drawList(){
     .map(x=>'<option value="'+esc(x.id)+'"'+(CUR&&CUR.id===x.id?' selected':'')+'>'+esc(x.customer||"Untitled")+' · '+esc(x.date||"")+'</option>').join("");
   $("delBtn").hidden=!(CUR&&CUR.id);
 }
-$("savedList").addEventListener("change",e=>{
+$("savedList").addEventListener("change",async e=>{
+  const pick=e.target.value; await flush(); e.target.value=pick;
   const s=SHEETS.find(x=>x.id===e.target.value);
   CUR=s?JSON.parse(JSON.stringify(s)):blank(); CODE=""; $("fCode").value=""; $("msg").textContent=""; fill(); drawList();
 });
-$("saveBtn").addEventListener("click",async()=>{
-  read(); if(!CUR.customer){ $("msg").textContent="Add the club or shop first."; $("fCust").focus(); return; }
+// autosave: a sheet saves itself a moment after you stop typing, once it has a club or shop name
+let T=null, BUSY=false, AGAIN=false;
+function kick(){ if(!CUR||!$("fCust").value.trim()) return; $("msg").textContent="Saving soon…"; clearTimeout(T); T=setTimeout(()=>save(true),1200); }
+async function flush(){ if(T){ clearTimeout(T); T=null; await save(true); } }
+async function save(auto){
+  T=null; if(BUSY){ AGAIN=true; return; } read();
+  if(!CUR.customer){ if(!auto){ $("msg").textContent="Add the club or shop first."; $("fCust").focus(); } return; }
+  BUSY=true;
   if(!CUR.id) CUR.id="s"+Date.now().toString(36);
   CUR.updatedAt=new Date().toISOString();
   const next=SHEETS.filter(x=>x.id!==CUR.id).concat([JSON.parse(JSON.stringify(CUR))]);
   $("saveBtn").disabled=true; $("msg").textContent="Saving…";
-  try{ const r=await api("sheets",{method:"PUT",body:JSON.stringify({sheets:next})}); SHEETS=r.sheets||next; drawList(); $("msg").textContent="Saved for "+CUR.customer+"."; }
+  try{ const r=await api("sheets",{method:"PUT",body:JSON.stringify({sheets:next})}); SHEETS=r.sheets||next; drawList(); $("msg").textContent="All changes saved for "+CUR.customer+"."; }
   catch(e){ $("msg").textContent="Not saved: "+e.message; }
-  $("saveBtn").disabled=false;
-});
+  $("saveBtn").disabled=false; BUSY=false;
+  if(AGAIN){ AGAIN=false; save(true); }
+}
+$("saveBtn").addEventListener("click",()=>{ clearTimeout(T); T=null; save(false); });
+document.addEventListener("input",e=>{ if(e.target.closest("#sizes")||["fCust","fContact","fEmail","fDate","fValid","fMsg","fFee","fWaive","fShowEx","fMin","fShip","fTerms"].includes(e.target.id)) kick(); });
+$("fClub").addEventListener("change",kick);
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") flush(); });
+window.addEventListener("beforeunload",e=>{ if(T){ flush(); e.preventDefault(); e.returnValue=""; } });
 $("delBtn").addEventListener("click",async()=>{
   const b=$("delBtn"); if(!b.dataset.armed){ b.dataset.armed="1"; b.textContent="Tap again to delete"; setTimeout(()=>{ delete b.dataset.armed; b.textContent="Delete"; },4000); return; }
   const next=SHEETS.filter(x=>x.id!==CUR.id);
