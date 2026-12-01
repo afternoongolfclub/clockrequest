@@ -393,13 +393,13 @@ body.asm-open{overflow:hidden}
           <div class="fields">
             <div class="row2">
               <div class="f"><label for="fClub">Club or organisation</label>
-                <input type="text" id="fClub" autocomplete="organization" placeholder="Huntsville Country Club"></div>
+                <input type="text" id="fClub" autocomplete="organization" placeholder="Your club here"></div>
               <div class="f"><label for="fContact">Your name</label>
                 <input type="text" id="fContact" autocomplete="name"></div>
             </div>
             <div class="row2">
               <div class="f"><label for="fEmail">Email</label>
-                <input type="email" id="fEmail" autocomplete="email" placeholder="you@club.org"></div>
+                <input type="email" id="fEmail" autocomplete="email" placeholder="you@yourclub.com"></div>
               <div class="f"><label for="fPhone">Phone <span class="cnt">optional</span></label>
                 <input type="text" id="fPhone" autocomplete="tel"></div>
             </div>
@@ -582,12 +582,13 @@ var LAYOUTS=[
    labels:{topA:"Crown arc",bottom:"Lower arc",year:"Dial text"}}
 ];
 
-/* opens on a real spec rather than an empty shell */
+/* opens on generic sample lettering the customer replaces with their own */
+var GENERIC={topA:"YOUR CLUB HERE", topB:"YOUR EVENT HERE", bottom:"EST. 19XX", dialA:"YOUR CLUB", dialB:"HERE"};
 var S={
   style:"post516",
   layout:"single",
-  topA:"HUNTSVILLE COUNTRY CLUB", topB:"CLUB CHAMPIONSHIP",
-  bottom:"CLUB CHAMPION", year:"2026", dial:"", dialA:"HUNTSVILLE", dialB:"COUNTRY CLUB",
+  topA:GENERIC.topA, topB:GENERIC.topB,
+  bottom:GENERIC.bottom, year:"2026", dial:"", dialA:GENERIC.dialA, dialB:GENERIC.dialB,
   fil:{}, logoUrl:null, logoId:null, logoName:null
 };
 SLOTS.forEach(function(s){ S.fil[s.key]=findFil(s.def[0],s.def[1]); });
@@ -898,7 +899,7 @@ function buildStyles(){
   Array.prototype.forEach.call($("styles").querySelectorAll("input"),function(r){
     r.addEventListener("change",function(){
       S.style=r.value; $("layoutCard").hidden=isPost(); renumber(); crestNote();
-      if(isPost() && S.topA===S.dialA) S.topA="HUNTSVILLE COUNTRY CLUB";
+      if(isPost() && S.topA===S.dialA) S.topA=GENERIC.topA;
       buildFields(); render();
     });
   });

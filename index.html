@@ -419,13 +419,13 @@ body.asm-open{overflow:hidden}
           <div class="fields">
             <div class="row2">
               <div class="f"><label for="fClub">Club or organisation</label>
-                <input type="text" id="fClub" name="club" autocomplete="organization" placeholder="Huntsville Country Club"></div>
+                <input type="text" id="fClub" name="club" autocomplete="organization" placeholder="Your club here"></div>
               <div class="f"><label for="fContact">Your name</label>
                 <input type="text" id="fContact" name="contact" autocomplete="name"></div>
             </div>
             <div class="row2">
               <div class="f"><label for="fEmail">Email</label>
-                <input type="email" id="fEmail" name="email" autocomplete="email" placeholder="you@club.org"></div>
+                <input type="email" id="fEmail" name="email" autocomplete="email" placeholder="you@yourclub.com"></div>
               <div class="f"><label for="fPhone">Phone <span class="cnt">optional</span></label>
                 <input type="text" id="fPhone" name="phone" autocomplete="tel"></div>
             </div>
@@ -551,12 +551,13 @@ var LAYOUTS=[
    labels:{topA:"Crown arc",bottom:"Lower arc",year:"Dial text"}}
 ];
 
-/* opens on a real spec rather than an empty shell */
+/* opens on generic sample lettering the customer replaces with their own */
+var GENERIC={topA:"YOUR CLUB HERE", topB:"YOUR EVENT HERE", bottom:"EST. 19XX", dialA:"YOUR CLUB", dialB:"HERE"};
 var S={
   style:"post516",
   layout:"single",
-  topA:"HUNTSVILLE COUNTRY CLUB", topB:"CLUB CHAMPIONSHIP",
-  bottom:"CLUB CHAMPION", year:"2026", dial:"", dialA:"HUNTSVILLE", dialB:"COUNTRY CLUB",
+  topA:GENERIC.topA, topB:GENERIC.topB,
+  bottom:GENERIC.bottom, year:"2026", dial:"", dialA:GENERIC.dialA, dialB:GENERIC.dialB,
   fil:{}, logoUrl:null, logoId:null, logoName:null
 };
 SLOTS.forEach(function(s){ S.fil[s.key]=findFil(s.def[0],s.def[1]); });
@@ -868,7 +869,7 @@ function buildStyles(){
   Array.prototype.forEach.call($("styles").querySelectorAll("input"),function(r){
     r.addEventListener("change",function(){
       S.style=r.value; $("layoutCard").hidden=isPost(); renumber(); crestNote();
-      if(isPost() && S.topA===S.dialA) S.topA="HUNTSVILLE COUNTRY CLUB";
+      if(isPost() && S.topA===S.dialA) S.topA=GENERIC.topA;
       buildFields(); render();
     });
   });
@@ -1244,6 +1245,10 @@ $("orderForm").addEventListener("submit",function(e){
   var email=$("fEmail").value.trim(), club=$("fClub").value.trim();
   if(!club){ e.preventDefault(); msg("Add the club or organisation so the request can be matched up.","bad"); $("fClub").focus(); return; }
   if(!email || email.indexOf("@")<1){ e.preventDefault(); msg("Add an email so there's a way to reply.","bad"); $("fEmail").focus(); return; }
+  /* the sample lettering the page opens with should not go to print */
+  var left=["topA","bottom","dial"].filter(function(k){ return S[k] && (S[k]===GENERIC[k]); });
+  if(left.length){ e.preventDefault(); msg("Replace the sample lettering ("+left.map(function(k){ return "\u201c"+S[k]+"\u201d"; }).join(", ")+") with your own, or clear it.","bad");
+    var f=document.getElementById("x_"+left[0]); if(f) f.focus(); return; }
   syncHidden();
   msg("Sending…");
   $("sendBtn").disabled=true;

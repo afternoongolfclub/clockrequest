@@ -150,6 +150,10 @@ $("orderForm").addEventListener("submit",function(e){
   var email=$("fEmail").value.trim(), club=$("fClub").value.trim();
   if(!club){ e.preventDefault(); msg("Add the club or organisation so the request can be matched up.","bad"); $("fClub").focus(); return; }
   if(!email || email.indexOf("@")<1){ e.preventDefault(); msg("Add an email so there's a way to reply.","bad"); $("fEmail").focus(); return; }
+  /* the sample lettering the page opens with should not go to print */
+  var left=["topA","bottom","dial"].filter(function(k){ return S[k] && (S[k]===GENERIC[k]); });
+  if(left.length){ e.preventDefault(); msg("Replace the sample lettering ("+left.map(function(k){ return "\u201c"+S[k]+"\u201d"; }).join(", ")+") with your own, or clear it.","bad");
+    var f=document.getElementById("x_"+left[0]); if(f) f.focus(); return; }
   syncHidden();
   msg("Sending…");
   $("sendBtn").disabled=true;
