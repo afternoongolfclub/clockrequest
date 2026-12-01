@@ -95,6 +95,14 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--brass);outline-o
 .cta{margin-top:24px;background:var(--green);color:var(--cream);border-radius:12px;padding:18px 20px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
 .cta b{font:600 17px/1.25 var(--display);display:block}
 .cta span{font-size:13.5px;color:#CFDCD4}
+.cta.club{flex-wrap:nowrap}.cta.club>div:first-child{flex:1;min-width:0}
+.cta .qrw{display:flex;align-items:center;gap:12px}
+.cta .qr{background:#fff;border-radius:8px;padding:6px;line-height:0;flex:none}
+.cta .qr svg{width:96px;height:96px;display:block}
+.cta .url{font-size:12.5px;color:#E8EFE9;word-break:break-all}
+.cta .code{margin-top:8px;font-size:13.5px;color:#fff;display:flex;align-items:baseline;gap:8px}
+.cta .code i{font-style:normal;font:700 17px/1 var(--ui);letter-spacing:.08em;background:rgba(255,255,255,.12);border-radius:6px;padding:4px 9px}
+.cta .code u{text-decoration:none;display:inline-block;width:200px;border-bottom:1.5px solid #CFDCD4;height:24px}
 .s-foot{padding:12px 34px 20px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 @media(max-width:640px){
   .s-top,.s-body{padding-left:18px;padding-right:18px}.s-foot{padding-left:18px;padding-right:18px}
@@ -124,7 +132,7 @@ body.pm .sheet{width:7.8in;max-width:none;box-shadow:none;border-radius:0;margin
  body.pm .setup .h{font-size:12.5px}body.pm .setup p{font-size:11px;margin-top:2px}
  body.pm .s-sec table{font-size:11.5px!important}body.pm .s-sec td{padding:2px 0!important}
  body.pm .terms{font-size:11px}body.pm .terms li{margin:1px 0}
- body.pm .cta{margin-top:9px;padding:8px 14px}body.pm .cta b{font-size:13.5px}body.pm .cta span{font-size:11px}
+ body.pm .cta{margin-top:9px;padding:8px 14px}body.pm .cta b{font-size:13.5px}body.pm .cta span{font-size:11px}body.pm .cta .qr svg{width:74px;height:74px}body.pm .cta .qr{padding:4px}
  body.pm .s-foot{padding:6px 4px 0;font-size:10px}
 @media print{
   @page{size:letter;margin:.35in}
@@ -163,6 +171,12 @@ body.pm .sheet{width:7.8in;max-width:none;box-shadow:none;border-radius:0;margin
         <div><label class="f" for="fEmail">Email</label><input id="fEmail" type="email" maxlength="120"></div></div>
       <div class="two row"><div><label class="f" for="fDate">Date</label><input id="fDate" type="date"></div>
         <div><label class="f" for="fValid">Prices good through</label><input id="fValid" type="date"></div></div>
+      <div class="row"><label class="f" for="fClub">Their club order page (QR code on the sheet)</label>
+        <select id="fClub"><option value="">None</option></select>
+        <p class="note" style="margin:4px 0 0" id="clubNote"></p></div>
+      <div class="row" id="codeRow" hidden><label class="f" for="fCode">Their club code (optional)</label>
+        <input id="fCode" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Leave blank to write it in by hand">
+        <p class="note" style="margin:4px 0 0">Printed on this sheet only; it isn't saved with the sheet. Blank leaves a line to write it in.</p></div>
       <div><label class="f" for="fMsg">Message</label><textarea id="fMsg" maxlength="800"></textarea></div>
     </div>
 
@@ -191,6 +205,7 @@ body.pm .sheet{width:7.8in;max-width:none;box-shadow:none;border-radius:0;margin
   <div class="preview"><div class="sheet" id="sheet"></div></div>
 </div>
 
+<script src="/admin/vendor/qrcode.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -206,7 +221,7 @@ const CLOCKS=[
   {k:"363",name:"Small post clock",d:"363 mm (14.3 in) tall · housing 152 mm (6.0 in) · dial 83 mm (3.3 in)",h:155},
   {k:"wall",name:"Wall clock",d:"229 × 155 mm (9.0 × 6.1 in), 42 mm (1.6 in) deep · dial 126 mm (5.0 in)",h:98},
 ];
-let LIST={}, SHEETS=[], CUR=null;   // LIST: list price per clock from Costing; CUR: the sheet being edited
+let LIST={}, SHEETS=[], CUR=null, CLUBS=[], CODE="";   // CODE: the club code typed for printing; never saved   // LIST: list price per clock from Costing; CUR: the sheet being edited
 
 async function api(path,opt){
   const r=await fetch("/api/admin/"+path,Object.assign({headers:{"content-type":"application/json"},credentials:"same-origin"},opt||{}));
@@ -232,6 +247,24 @@ function blank(){
     ship:"Shipping and handling covers packing and postage. It is added to each order, based on the number of clocks and where they're going, and shown on your quote before you approve.",
     terms:""};
 }
+const SITE="clocks.afternoongolfclub.com";
+const clubUrl=slug=>"https://"+SITE+"/club/"+slug;
+// a QR code as crisp SVG squares (dark on white, with the standard quiet zone)
+function qrSvg(text){
+  if(typeof qrcode!=="function") return "";
+  const q=qrcode(0,"M"); q.addData(text); q.make();
+  const n=q.getModuleCount(), m=4, w=n+2*m; let d="";
+  for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(q.isDark(r,c)) d+="M"+(c+m)+" "+(r+m)+"h1v1h-1z";
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+w+'" shape-rendering="crispEdges" role="img" aria-label="QR code to your club order page"><rect width="'+w+'" height="'+w+'" fill="#fff"/><path d="'+d+'" fill="#1C2620"/></svg>';
+}
+const findClub=name=>{ const n=String(name||"").toLowerCase().replace(/[^a-z0-9]/g,""); return n?CLUBS.find(c=>c.name.toLowerCase().replace(/[^a-z0-9]/g,"")===n):null; };
+function drawClubPick(){
+  $("fClub").innerHTML='<option value="">None</option>'+CLUBS.map(c=>'<option value="'+esc(c.slug)+'">'+esc(c.name)+(c.hasCode?'':' (no code yet)')+'</option>').join("");
+  $("fClub").value=CUR&&CUR.club||""; $("codeRow").hidden=!(CUR&&CUR.club);
+  const c=CUR&&CLUBS.find(x=>x.slug===CUR.club);
+  $("clubNote").textContent=!CLUBS.length?"Make a club page in Admin → Clubs to add its QR code here.":
+    c?(c.hasCode?"The sheet links to "+clubUrl(c.slug).replace("https://","")+". They open it with their club code.":"Set this club's code in Admin → Clubs before you send the sheet."):"";
+}
 const defaultMsg=s=>"Thank you for your interest in Club Clocks"+(s.customer?", "+s.customer:"")+". Here is wholesale pricing prepared for you. Every clock is 3D printed to order with your club's name, crest and colors.";
 
 function fill(){
@@ -239,6 +272,8 @@ function fill(){
   $("fCust").value=s.customer; $("fContact").value=s.contact; $("fEmail").value=s.email; $("fDate").value=s.date; $("fValid").value=s.valid;
   $("fMsg").value=s.message; $("fMsg").placeholder=defaultMsg(s);
   $("fFee").value=s.fee; $("fWaive").checked=!!s.waive; $("fShowEx").checked=s.showEx!==false;
+  if(s.club===undefined){ const m=findClub(s.customer); s.club=m?m.slug:""; }
+  drawClubPick();
   $("fMin").value=s.min; $("fShip").value=s.ship; $("fTerms").value=s.terms;
   $("sizes").innerHTML=CLOCKS.map((c,i)=>{ const z=s.sizes.find(x=>x.k===c.k)||{k:c.k,on:false,ws:LIST[c.k]||0,rt:(LIST[c.k]||0)*2};
     return '<div class="sz"><input type="checkbox" data-i="'+c.k+'" data-f="on"'+(z.on?' checked':'')+' aria-label="Include '+esc(c.name)+'">'+
@@ -257,6 +292,12 @@ function read(){
     message:$("fMsg").value,fee:+$("fFee").value||0,waive:$("fWaive").checked,showEx:$("fShowEx").checked,min:$("fMin").value.trim(),ship:$("fShip").value.trim(),terms:$("fTerms").value});
   $("fMsg").placeholder=defaultMsg(CUR);
 }
+$("fCode").addEventListener("input",()=>{ CODE=$("fCode").value.trim(); draw(); });
+$("fClub").addEventListener("change",()=>{
+  CUR.club=$("fClub").value; CODE=""; $("fCode").value=""; const c=CLUBS.find(x=>x.slug===CUR.club);
+  if(c){ if(!$("fContact").value&&c.contact) $("fContact").value=c.contact; if(!$("fEmail").value&&c.email) $("fEmail").value=c.email;
+    if(!$("fCust").value) $("fCust").value=c.name; read(); }
+  drawClubPick(); draw(); });
 ["fCust","fContact","fEmail","fDate","fValid","fMsg","fFee","fWaive","fShowEx","fMin","fShip","fTerms"].forEach(id=>$(id).addEventListener("input",()=>{ read(); draw(); }));
 
 function draw(){
@@ -293,7 +334,11 @@ function draw(){
       '<div class="s-sec"><h3>Terms</h3><ul class="terms">'+
         (s.ship?'<li>'+esc(s.ship)+'</li>':'')+terms.map(t=>'<li>'+esc(t)+'</li>').join("")+
         '<li>Prices are per clock in US dollars'+(s.valid?' and hold through '+esc(nice(s.valid)):'')+'. Your quote confirms the price and timing for each order.</li></ul></div>'+
-      '<div class="cta"><div><b>Ready to put your club on the clock?</b><span>afternoongolfclub@gmail.com · clocks.afternoongolfclub.com</span></div></div>'+
+      (s.club?'<div class="cta club"><div><b>Order anytime from your club page</b><span>Scan the code or visit the link, then enter your club code. Your crest, designs and these prices are saved there.</span>'+
+        '<div class="url" style="margin-top:6px">'+esc(clubUrl(s.club).replace("https://",""))+'</div>'+
+        '<div class="code">Your club code:'+(CODE?' <i>'+esc(CODE)+'</i>':' <u></u>')+'</div></div>'+
+        '<div class="qrw"><div class="qr">'+qrSvg(clubUrl(s.club))+'</div></div></div>'
+      :'<div class="cta"><div><b>Ready to put your club on the clock?</b><span>afternoongolfclub@gmail.com · clocks.afternoongolfclub.com</span></div></div>')+
     '</div><div class="s-foot"><span>Club Clocks by Afternoon Golf Club</span><span>Prepared '+esc(nice(s.date))+'</span></div>';
 }
 
@@ -305,7 +350,7 @@ function drawList(){
 }
 $("savedList").addEventListener("change",e=>{
   const s=SHEETS.find(x=>x.id===e.target.value);
-  CUR=s?JSON.parse(JSON.stringify(s)):blank(); $("msg").textContent=""; fill(); drawList();
+  CUR=s?JSON.parse(JSON.stringify(s)):blank(); CODE=""; $("fCode").value=""; $("msg").textContent=""; fill(); drawList();
 });
 $("saveBtn").addEventListener("click",async()=>{
   read(); if(!CUR.customer){ $("msg").textContent="Add the club or shop first."; $("fCust").focus(); return; }
@@ -340,7 +385,8 @@ $("pdf").addEventListener("click",()=>{
 
 (async()=>{
   try{
-    const [c,s,w]=await Promise.all([api("costing"),api("sheets"),api("wholesale").catch(()=>({}))]);
+    const [c,s,w,cl]=await Promise.all([api("costing"),api("sheets"),api("wholesale").catch(()=>({})),api("clubs").catch(()=>({}))]);
+    CLUBS=(cl.clubs||[]).filter(x=>x.active!==false);
     LIST=listPrices(c.costing); SHEETS=s.sheets||[];
     const P=w.wholesale&&w.wholesale.prices;     // the published wholesale list wins over today's Costing
     if(P) Object.keys(P).forEach(k=>{ LIST[k]=P[k].ws; });
