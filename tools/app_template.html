@@ -156,6 +156,11 @@ dialog.picker::backdrop{background:rgba(10,12,15,.45)}
   padding:16px 18px;display:flex;gap:12px;align-items:center;justify-content:space-between;border-radius:14px 14px 0 0}
 .pk-head h3{margin:0;font-family:var(--display);font-size:17px;font-weight:600}
 .pk-body{padding:14px 18px 20px;overflow:auto}
+.slot .tagc{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:2px 7px;margin-left:6px;vertical-align:1px}
+.slot .tagc.std{background:#E6EFE9;color:#2E6B4A}
+.slot .tagc.cus{background:#FFF1D6;color:#7A4B00}
+.customNote{margin-top:10px;font-size:13.5px;color:var(--ink-2);background:#FFF8E8;border:1px solid #F0DDB0;border-radius:9px;padding:9px 12px}
+.pk-note{font-size:12.5px;color:var(--muted);margin:-2px 0 8px}
 .pk-series{font-size:11px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--brass);
   margin:16px 0 9px}
 .pk-series:first-child{margin-top:4px}
@@ -385,8 +390,9 @@ body.asm-open{overflow:hidden}
 
       <section class="card">
         <div class="cardhead"><span class="step">05</span><h2>Filament</h2></div>
-        <p class="cardnote">Real Bambu Lab colors, one per AMS slot. Hex values are Bambu's own; screens still flatter metallics, so order a sample before a long run.</p>
+        <p class="cardnote">Standard colors: a <b>Navy</b> or <b>Mistletoe Green</b> housing, <b>Gold</b> or <b>Bronze</b> trim, white dial and black numerals. Any other Bambu Lab color is a custom color: <b>+$15 per color, per order</b>, based on availability.</p>
         <div class="slots" id="slots"></div>
+        <div class="customNote" id="customNote" hidden></div>
       </section>
 
       <section class="card">
@@ -554,6 +560,24 @@ var TRACK=0.25;               /* letter tracking, mm */
 var CAP_FLOOR=3.1;            /* below this the relief gets fragile at 0.4 mm nozzle */
 var DIAL_CZ=5.58;             /* dial centre in SVG units */
 
+/* standard colors (no charge); anything else is a custom color: +$15 per color, per order, based on availability.
+   Navy is Bambu's PLA Matte Dark Blue. */
+var CUSTOM_FEE=15;
+var STD={
+  body:[["PLA Matte","Dark Blue","Navy"],["PLA Basic","Mistletoe Green","Mistletoe Green"]],
+  accent:[["PLA Basic","Gold","Gold"],["PLA Basic","Bronze","Bronze"]],
+  dial:[["PLA Basic","Jade White","White"]],
+  numeral:[["PLA Basic","Black","Black"]]
+};
+function stdOf(k,f){ var l=STD[k]||[]; for(var i=0;i<l.length;i++) if(l[i][0]===f.series&&l[i][1]===f.name) return l[i]; return null; }
+function colorName(k,f){ var s=stdOf(k,f); return s?s[2]:f.name; }
+/* custom colors on this order: each different color counts once */
+function customColors(){
+  var seen={}, out=[];
+  SLOTS.forEach(function(s){ var f=S.fil[s.key]; if(stdOf(s.key,f)) return; var id=f.series+" "+f.name;
+    if(seen[id]){ seen[id].roles.push(s.role); return; } seen[id]={name:f.name,series:f.series,hex:f.hex,roles:[s.role]}; out.push(seen[id]); });
+  return out;
+}
 var SLOTS=[
   {key:"dial",   role:"Dial",     def:["PLA Basic","Jade White"]},
   {key:"body",   role:"Housing",  def:["PLA Matte","Dark Blue"]},
@@ -823,7 +847,7 @@ function renderChips(){
   var h="";
   SLOTS.forEach(function(s){
     var f=S.fil[s.key];
-    h+='<span class="chip"><i style="background:'+esc(f.hex)+'"></i><b>'+esc(f.name)+'</b></span>';
+    h+='<span class="chip"><i style="background:'+esc(f.hex)+'"></i><b>'+esc(colorName(s.key,f))+'</b></span>';
   });
   $("chips").innerHTML=h;
 }
@@ -946,31 +970,42 @@ function buildSlots(){
     var f=S.fil[s.key];
     h+='<div class="slot"><span class="sw" id="sw_'+s.key+'" style="background:'+esc(f.hex)+'"></span>'+
        '<span class="meta"><span class="role">'+esc(s.role)+'</span>'+
-       '<span class="val" id="vl_'+s.key+'">'+esc(f.name)+' <span>'+esc(f.series)+' · '+esc(f.hex)+'</span></span></span>'+
+       '<span class="val" id="vl_'+s.key+'"></span></span>'+
        '<button type="button" data-slot="'+s.key+'">Change</button></div>';
   });
   $("slots").innerHTML=h;
+  SLOTS.forEach(function(s){ refreshSlot(s.key); });
   Array.prototype.forEach.call($("slots").querySelectorAll("button"),function(b){
     b.addEventListener("click",function(){ openPicker(b.getAttribute("data-slot")); });
   });
 }
 function refreshSlot(k){
-  var f=S.fil[k];
+  var f=S.fil[k], std=stdOf(k,f);
   $("sw_"+k).style.background=f.hex;
-  $("vl_"+k).innerHTML=esc(f.name)+' <span>'+esc(f.series)+' · '+esc(f.hex)+'</span>';
+  $("vl_"+k).innerHTML=esc(colorName(k,f))+(std?'<i class="tagc std">Standard</i>':'<i class="tagc cus">Custom +$'+CUSTOM_FEE+'</i>')+
+    ' <span>'+esc(f.series)+' '+esc(f.name)+'</span>';
+  var cc=customColors(), n=$("customNote");
+  if(n){ n.hidden=!cc.length;
+    n.innerHTML=cc.length?'<b>Custom colors: '+cc.length+' × $'+CUSTOM_FEE+' = $'+(cc.length*CUSTOM_FEE)+'</b> added to your quote ('+
+      cc.map(function(c){ return esc(c.name)+' for '+esc(c.roles.join(" and ").toLowerCase()); }).join("; ")+'). Custom colors depend on availability; we\'ll confirm before printing.':''; }
 }
 function openPicker(k){
   pickTarget=k;
   var slot=SLOTS.filter(function(s){return s.key===k;})[0];
   $("pkTitle").textContent="Filament for "+slot.role.toLowerCase();
-  var cur=S.fil[k], h="";
+  var cur=S.fil[k], h="", std=STD[k]||[];
+  var btn=function(series,name,hex,label){
+    var on=(cur.series===series && cur.name===name);
+    return '<button type="button" class="pk" aria-pressed="'+(on?"true":"false")+'" data-s="'+esc(series)+'" data-n="'+esc(name)+'">'+
+      '<i style="background:'+esc(hex)+'"></i><span class="t"><b>'+esc(label||name)+'</b><span>'+esc(label&&label!==name?series+" "+name:hex)+'</span></span></button>';
+  };
+  h+='<div class="pk-series">Standard</div><div class="pk-grid">'+std.map(function(x){ return btn(x[0],x[1],findFil(x[0],x[1]).hex,x[2]); }).join("")+'</div>';
+  h+='<div class="pk-series">Custom colors · +$'+CUSTOM_FEE+' per color</div><p class="pk-note">Per color, per order, based on availability. We confirm before printing.</p>';
   PALETTE.forEach(function(grp){
-    h+='<div class="pk-series">'+esc(grp[0])+'</div><div class="pk-grid">';
+    h+='<div class="pk-series" style="font-size:10px;opacity:.85">'+esc(grp[0])+'</div><div class="pk-grid">';
     grp[1].forEach(function(c){
-      var on = (cur.series===grp[0] && cur.name===c[0]);
-      h+='<button type="button" class="pk" aria-pressed="'+(on?"true":"false")+
-         '" data-s="'+esc(grp[0])+'" data-n="'+esc(c[0])+'">'+
-         '<i style="background:'+esc(c[1])+'"></i><span class="t"><b>'+esc(c[0])+'</b><span>'+esc(c[1])+'</span></span></button>';
+      if(std.some(function(x){ return x[0]===grp[0]&&x[1]===c[0]; })) return;
+      h+=btn(grp[0],c[0],c[1]);
     });
     h+='</div>';
   });

@@ -580,8 +580,12 @@ const costingList=sz=>{ const c=costPer(sz); return c.price==null?0:Math.round(c
 const listPrice=(sz,mode)=>{ const p=WHOLESALE&&WHOLESALE.prices&&WHOLESALE.prices[sz];
   if(p) return mode==="retail"?p.rt:p.ws; const w=costingList(sz); return mode==="retail"?w*2:w; };
 const defaultPricing=(o,a)=>isSpec(o)?"none":((a&&+a.price>0)?"custom":"wholesale");
+// custom (non-standard) colors the customer picked on the order site: +$15 each, per order
+const CUSTOM_FEE=15;
+const customColors=o=>Array.isArray(o.order&&o.order.custom_colors)?o.order.custom_colors:[];
 const autoPrice=(o,a)=>{ const m=a.pricing||defaultPricing(o,a); if(m!=="wholesale"&&m!=="retail") return +a.price||0;
-  const setup=a.setup!==undefined?a.setup:!(isReorder(o)||isSpec(o)); return listPrice(size(o),m)*qty(o)+(setup?SETUP_FEE:0); };
+  const setup=a.setup!==undefined?a.setup:!(isReorder(o)||isSpec(o));
+  return listPrice(size(o),m)*qty(o)+(setup?SETUP_FEE:0)+customColors(o).length*CUSTOM_FEE; };
 // a saved quote wins; otherwise an order is priced from the wholesale list by default (spec orders have no customer price)
 const price=o=>{ const a=o.admin||{}; if(+a.price>0) return +a.price; if(isSpec(o)) return 0; return autoPrice(o,a); };
 const ship=o=>(o.admin&&+o.admin.ship)||0;          // shipping and handling, on top of the price
@@ -734,7 +738,7 @@ function renderOrder(){
         [["wholesale","Wholesale "+money0(listPrice(size(o),"wholesale"))],["retail","Retail "+money0(listPrice(size(o),"retail"))],["custom","Custom"]]
           .concat(isSpec(o)?[["none","No price"]]:[]).map(x=>'<button type="button" data-m="'+x[0]+'" aria-pressed="'+(a.pricing===x[0])+'">'+x[1]+'</button>').join("")+'</div>'+
       ((a.pricing==="wholesale"||a.pricing==="retail")?'<label class="chk"><input type="checkbox" id="dSetup"'+(a.setup?' checked':'')+'> First-run setup fee ('+money0(SETUP_FEE)+')'+(isReorder(o)?' · this is a reorder of the same design':'')+'</label>'+
-        '<p class="note" style="margin:2px 0 8px">'+money0(listPrice(size(o),a.pricing))+' per clock × '+q+(a.setup?' + '+money0(SETUP_FEE)+' setup':'')+' = '+money(pr)+'</p>':
+        '<p class="note" style="margin:2px 0 8px">'+money0(listPrice(size(o),a.pricing))+' per clock × '+q+(a.setup?' + '+money0(SETUP_FEE)+' setup':'')+(customColors(o).length?' + '+customColors(o).length+' custom color'+(customColors(o).length>1?'s':'')+' × '+money0(CUSTOM_FEE):'')+' = '+money(pr)+'</p>':
         a.pricing==="none"?'<p class="note" style="margin:8px 0">Spec order: built for stock, so there is no customer price yet. Pick a price list when it sells.</p>':'<div style="height:10px"></div>')+
       '<div class="two">'+
       '<div><label class="f" for="dPrice">Quoted price for the clocks ($)</label><input id="dPrice" type="number" min="0" step="0.01" inputmode="decimal" value="'+(pr||"")+'"'+(a.pricing==="custom"?'':' readonly')+' placeholder="'+(listPrice(size(o),"wholesale")?(listPrice(size(o),"wholesale")*q).toFixed(2):"")+'"></div>'+
@@ -771,7 +775,8 @@ function renderOrder(){
       '<dt>On the dial</dt><dd>'+esc(od.dial_text||"–")+'</dd>'+
       '<dt>Under the dial</dt><dd>'+esc(od.lower_line||"–")+'</dd>'+
       '<dt>Housing</dt><dd>'+swatch(fl.housing||ams[0])+'</dd><dt>Accents</dt><dd>'+swatch(fl.accents||ams[1])+'</dd>'+
-      '<dt>Dial</dt><dd>'+swatch(fl.dial||ams[2])+'</dd><dt>Numerals</dt><dd>'+swatch(fl.numerals||ams[3])+'</dd></dl>'+
+      '<dt>Dial</dt><dd>'+swatch(fl.dial||ams[2])+'</dd><dt>Numerals</dt><dd>'+swatch(fl.numerals||ams[3])+'</dd>'+
+      (customColors(o).length?'<dt>Custom colors</dt><dd><b style="color:var(--warn)">'+customColors(o).length+' × '+money0(CUSTOM_FEE)+'</b> · '+customColors(o).map(esc).join("; ")+'<br><span class="note">Check stock before quoting.</span></dd>':'')+'</dl>'+
       (crests.length?'<div class="crests" style="margin-top:12px">'+crests.map(f=>'<figure><a href="'+fileUrl(f)+'" target="_blank" rel="noopener"><img alt="" src="'+fileUrl(f)+'"></a><figcaption>'+
         (f==="crest.png"?"As it prints":"Their original")+'</figcaption></figure>').join("")+'</div>':'<p class="note">No crest sent.</p>')+'</div>'+
 
@@ -896,10 +901,12 @@ function docEditor(kind){
   let lines;
   if(inv&&acc) lines=acc.lines.map(l=>({desc:l.desc,qty:l.qty,unit:l.unit}));
   else {
-    const setup=a.setup&&(a.pricing==="wholesale"||a.pricing==="retail")?SETUP_FEE:0, clocks=Math.max(0,(+a.price||price(o))-setup);
+    const auto=a.pricing==="wholesale"||a.pricing==="retail", cc=customColors(o);
+    const setup=a.setup&&auto?SETUP_FEE:0, colors=auto?cc.length*CUSTOM_FEE:0, clocks=Math.max(0,(+a.price||price(o))-setup-colors);
     const what=(size(o)==="wall"?"Wall clock 229 mm (9.0 in)":"Post clock "+SIZEL[size(o)])+", custom lettering"+(o.files.some(f=>/^crest/.test(f))?" and crest":"")+" — "+(o.order.club_name||club(o));
     lines=[{desc:what,qty:q,unit:Math.round(clocks/q*100)/100}];
     if(setup) lines.push({desc:"Setup fee, first run of this design",qty:1,unit:setup});
+    if(colors) cc.forEach(c=>lines.push({desc:"Custom color: "+String(c).replace(/\s*#[0-9A-Fa-f]{6}/,"").replace(/^PLA (Basic|Matte|Metal) /,"")+" (per order)",qty:1,unit:CUSTOM_FEE}));
   }
   let ship=inv&&acc?acc.ship:(+a.ship||0); const days=inv?SETTINGS.docs.invoiceDays:SETTINGS.docs.quoteDays;
   const ed=$("dDocEd");

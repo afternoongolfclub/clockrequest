@@ -29,7 +29,7 @@ def must_replace(s, old, new):
 
 
 HIDDEN = ['clock', 'club_name', 'dial_text', 'lower_line', 'filament_housing',
-          'filament_accents', 'filament_dial', 'filament_numerals', 'spec', 'build_brief', 'order_id']
+          'filament_accents', 'filament_dial', 'filament_numerals', 'custom_colors', 'spec', 'build_brief', 'order_id']
 
 
 def build(t):
@@ -120,7 +120,10 @@ function briefText(){
                     : "- No crest was sent. Ask me before printing; do not reuse another club's crest.");
   o.push("");
   o.push("FILAMENT (one per AMS slot)");
-  SLOTS.forEach(function(s){ o.push("- "+s.role+": "+f[s.key].series+" "+f[s.key].name+" "+f[s.key].hex); });
+  SLOTS.forEach(function(s){ o.push("- "+s.role+": "+f[s.key].series+" "+f[s.key].name+" "+f[s.key].hex+(stdOf(s.key,f[s.key])?"":"  [CUSTOM COLOR]")); });
+  var cc=customColors();
+  if(cc.length){ o.push(""); o.push("CUSTOM COLORS (+$"+CUSTOM_FEE+" each, per order; check stock before quoting)");
+    cc.forEach(function(c){ o.push("- "+c.series+" "+c.name+" "+c.hex+" for "+c.roles.join(" and ")); }); }
   o.push("");
   o.push("ORDER JSON (same as requests/"+ORDER_ID+"/order.json; save it yourself only if that folder is missing)");
   o.push(JSON.stringify({size:sizeKey(), club_name:S.topA||"", dial_text:S.dial||"", lower_line:S.bottom||"",
@@ -137,6 +140,7 @@ function syncHidden(){
   var map={clock:styleName(), club_name:S.topA||"", dial_text:S.dial||"", lower_line:S.bottom||"",
     filament_housing:filTxt(S.fil.body), filament_accents:filTxt(S.fil.accent),
     filament_dial:filTxt(S.fil.dial), filament_numerals:filTxt(S.fil.numeral),
+    custom_colors:customColors().map(function(c){ return c.series+" "+c.name+" "+c.hex+" ("+c.roles.join(", ")+")"; }).join("; "),
     spec:specText(), build_brief:briefText(), order_id:ORDER_ID};
   Object.keys(map).forEach(function(k){ var el=$("h_"+k); if(el) el.value=map[k]; });
 }

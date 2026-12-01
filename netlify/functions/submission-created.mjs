@@ -118,6 +118,8 @@ export async function fileRequest(payload, token, fetchImpl = fetch) {
     housing: data.filament_housing || '', accents: data.filament_accents || '',
     dial: data.filament_dial || '', numerals: data.filament_numerals || '',
   };
+  // custom (non-standard) colors the customer picked: +$15 each per order, priced in the shop admin
+  order.custom_colors = String(data.custom_colors || '').split(';').map((x) => x.trim()).filter(Boolean).slice(0, 4);
   order.received = payload.created_at || new Date().toISOString();
   files.push([`${dir}/order.json`, Buffer.from(JSON.stringify(order, null, 1) + '\n')]);
   if (data.build_brief) files.push([`${dir}/brief.txt`, Buffer.from(String(data.build_brief))]);
