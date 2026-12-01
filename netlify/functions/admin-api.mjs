@@ -19,6 +19,8 @@
  *   GET  /api/admin/file/<id>/<name>    a crest file
  *   GET  /api/admin/costing             costing settings
  *   PUT  /api/admin/costing             save costing settings
+ *   GET  /api/admin/wholesale           the published wholesale price list (config/wholesale_prices.json)
+ *   PUT  /api/admin/wholesale           publish a new one (the /wholesale page reads it through /api/wholesale-prices)
  *   GET  /api/admin/sheets              saved wholesale sheets (customized price sheets for a customer)
  *   PUT  /api/admin/sheets              save them
  *   GET  /api/admin/purchases           every purchase
@@ -481,6 +483,23 @@ export default async (req) => {
         const costing = JSON.parse(raw);
         await writeJSON('config/costing.json', costing, 'Costing settings');
         return json({ ok: true });
+      }
+    }
+    if (parts[0] === 'wholesale' && parts.length === 1) {
+      const path = 'config/wholesale_prices.json';
+      if (req.method === 'GET') return json({ wholesale: (await readJSON(path)).data });
+      if (req.method === 'PUT') {
+        const b = await req.json(), prices = {};
+        for (const k of SIZES) {
+          const p = b.prices && b.prices[k];
+          if (p && num(p.ws) > 0) prices[k] = { ws: Math.round(num(p.ws)), rt: Math.round(num(p.rt) || num(p.ws) * 2), costing: num(p.costing) };
+        }
+        if (!Object.keys(prices).length) return json({ error: 'No prices to publish' }, 400);
+        const prev = (await readJSON(path)).data;
+        const history = ((prev && prev.history) || []).concat(prev && prev.prices ? [{ at: prev.updatedAt, prices: prev.prices }] : []).slice(-24);
+        const out = { prices, setupFee: Math.round(num(b.setupFee)) || 75, updatedAt: new Date().toISOString(), history };
+        await writeJSON(path, out, 'Wholesale prices refreshed');
+        return json({ ok: true, wholesale: out });
       }
     }
     if (parts[0] === 'sheets' && parts.length === 1) {

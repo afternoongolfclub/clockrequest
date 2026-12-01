@@ -117,33 +117,33 @@ tr.total td{font-weight:700;color:var(--green);border-bottom:0;border-top:1px so
         <div class="pic"><img src="/wholesale_516.png" alt="516 mm post clock" style="height:220px"></div>
         <h3>Large post clock</h3>
         <div class="sz">516 mm (20.3 in) tall · housing 188 mm (7.4 in) · dial 103 mm (4.1 in)</div>
-        <div class="price">$45</div>
+        <div class="price" data-ws="516">$45</div>
         <div class="per">per clock, wholesale</div>
-        <div class="msrp">Suggested retail <b>$90</b></div>
+        <div class="msrp">Suggested retail <b data-rt="516">$90</b></div>
       </div>
       <div class="clock">
         <div class="pic"><img src="/wholesale_440.png" alt="440 mm post clock" style="height:188px"></div>
         <h3>Medium post clock</h3>
         <div class="sz">440 mm (17.3 in) tall · housing 169 mm (6.6 in) · dial 93 mm (3.6 in)</div>
-        <div class="price">$35</div>
+        <div class="price" data-ws="440">$35</div>
         <div class="per">per clock, wholesale</div>
-        <div class="msrp">Suggested retail <b>$70</b></div>
+        <div class="msrp">Suggested retail <b data-rt="440">$70</b></div>
       </div>
       <div class="clock">
         <div class="pic"><img src="/wholesale_363.png" alt="363 mm post clock" style="height:155px"></div>
         <h3>Small post clock</h3>
         <div class="sz">363 mm (14.3 in) tall · housing 152 mm (6.0 in) · dial 83 mm (3.3 in)</div>
-        <div class="price">$25</div>
+        <div class="price" data-ws="363">$25</div>
         <div class="per">per clock, wholesale</div>
-        <div class="msrp">Suggested retail <b>$50</b></div>
+        <div class="msrp">Suggested retail <b data-rt="363">$50</b></div>
       </div>
       <div class="clock">
         <div class="pic"><img src="/wholesale_wall.png" alt="Wall clock" style="height:98px"></div>
         <h3>Wall clock</h3>
         <div class="sz">229 × 155 mm (9.0 × 6.1 in), 42 mm (1.6 in) deep · dial 126 mm (5.0 in)</div>
-        <div class="price">$30</div>
+        <div class="price" data-ws="wall">$30</div>
         <div class="per">per clock, wholesale</div>
-        <div class="msrp">Suggested retail <b>$60</b></div>
+        <div class="msrp">Suggested retail <b data-rt="wall">$60</b></div>
       </div>
     </div>
     <p class="small">No minimum order. Sizes and wall clocks can be mixed within an order.</p>
@@ -151,7 +151,7 @@ tr.total td{font-weight:700;color:var(--green);border-bottom:0;border-top:1px so
     <section>
       <h2>Setup fee for your first run</h2>
       <div class="setup">
-        <div class="fee">$75<small>once per design, on your first order</small></div>
+        <div class="fee"><span data-fee>$75</span><small>once per design, on your first order</small></div>
         <h3>We set up your club's design once, then reorders skip the fee.</h3>
         <ul>
           <li>Your crest prepared for print and checked for fine detail</li>
@@ -169,19 +169,19 @@ tr.total td{font-weight:700;color:var(--green);border-bottom:0;border-top:1px so
         <div class="card">
           <h3>First order</h3><p>6 large clocks, new design</p>
           <table>
-            <tr><td>6 × large post clock at $45</td><td class="n">$270</td></tr>
-            <tr><td>Setup fee, first run</td><td class="n">$75</td></tr>
+            <tr><td>6 × large post clock at <span data-ws="516">$45</span></td><td class="n" data-x="6x516">$270</td></tr>
+            <tr><td>Setup fee, first run</td><td class="n" data-fee>$75</td></tr>
             <tr><td>Shipping and handling</td><td class="n">quoted</td></tr>
-            <tr class="total"><td>Total</td><td class="n">$345 + S&amp;H</td></tr>
+            <tr class="total"><td>Total</td><td class="n"><span data-x="6x516+fee">$345</span> + S&amp;H</td></tr>
           </table>
         </div>
         <div class="card">
           <h3>Reorder</h3><p>4 large + 4 small, same design</p>
           <table>
-            <tr><td>4 × large post clock at $45</td><td class="n">$180</td></tr>
-            <tr><td>4 × small post clock at $25</td><td class="n">$100</td></tr>
+            <tr><td>4 × large post clock at <span data-ws="516">$45</span></td><td class="n" data-x="4x516">$180</td></tr>
+            <tr><td>4 × small post clock at <span data-ws="363">$25</span></td><td class="n" data-x="4x363">$100</td></tr>
             <tr><td>Shipping and handling</td><td class="n">quoted</td></tr>
-            <tr class="total"><td>Total</td><td class="n">$280 + S&amp;H</td></tr>
+            <tr class="total"><td>Total</td><td class="n"><span data-x="4x516+4x363">$280</span> + S&amp;H</td></tr>
           </table>
         </div>
       </div>
@@ -221,5 +221,21 @@ tr.total td{font-weight:700;color:var(--green);border-bottom:0;border-top:1px so
     <button class="printbtn" type="button" onclick="window.print()">Print or save as PDF</button>
   </footer>
 </main>
+<script>
+/* Prices come from the list published in the shop admin (Costing → Refresh wholesale prices).
+   The numbers written above are the fallback if that list can't be loaded. */
+(async()=>{
+  try{
+    const r=await fetch("/api/wholesale-prices",{credentials:"same-origin"}); if(!r.ok) return;
+    const d=await r.json(), P=d.prices||{}, fee=+d.setupFee||75, $$=s=>document.querySelectorAll(s), m=v=>"$"+Math.round(v).toLocaleString("en-US");
+    $$("[data-ws]").forEach(el=>{ const p=P[el.dataset.ws]; if(p) el.textContent=m(p.ws); });
+    $$("[data-rt]").forEach(el=>{ const p=P[el.dataset.rt]; if(p) el.textContent=m(p.rt); });
+    $$("[data-fee]").forEach(el=>el.textContent=m(fee));
+    $$("[data-x]").forEach(el=>{ let t=0, ok=true; el.dataset.x.split("+").forEach(term=>{ if(term==="fee"){ t+=fee; return; }
+      const [q,k]=term.split("x"); if(!P[k]){ ok=false; return; } t+=(+q)*P[k].ws; }); if(ok) el.textContent=m(t); });
+    if(d.updatedAt){ const el=document.querySelector(".top .tag span"); if(el) el.textContent="For golf shops and clubs · prices as of "+new Date(d.updatedAt).toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}); }
+  }catch(e){}
+})();
+</script>
 </body>
 </html>

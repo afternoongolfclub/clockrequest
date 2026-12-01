@@ -343,6 +343,13 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
   </section>
 
   <section id="v-cost" role="tabpanel" aria-labelledby="t-cost" hidden>
+    <div class="card" style="margin-bottom:14px">
+      <h2>Wholesale price list</h2>
+      <p class="note" style="margin:-4px 0 10px">What customers see on the wholesale page and what new orders and wholesale sheets start from. It only changes when you refresh it, so a cost change here doesn't move your prices until you're ready.</p>
+      <div id="wsTable"></div>
+      <div class="bacts"><button class="btn primary" id="wsRefresh" type="button">Refresh wholesale prices</button>
+        <label class="chk" style="margin:0"><input type="checkbox" id="wsUseMine"> Use the prices I typed</label><span class="msg" id="wsMsg"></span></div>
+    </div>
     <div class="grid2">
       <div class="card">
         <h2>Per clock</h2>
@@ -505,7 +512,10 @@ const isSpec=o=>!!(o.order&&o.order.spec);
 const onum=o=>(o.admin&&o.admin.number)||"";            // order number, CC-1001…
 const isReorder=o=>!!(o.order&&o.order.reorder_of);
 // price lists: wholesale is the Costing price rounded to the nearest $5 (what /wholesale shows); retail is double
-const listPrice=(sz,mode)=>{ const c=costPer(sz); if(c.price==null) return 0; const w=Math.round(c.price/5)*5; return mode==="retail"?w*2:w; };
+let WHOLESALE=null;    // the published price list (config/wholesale_prices.json); null until first refresh
+const costingList=sz=>{ const c=costPer(sz); return c.price==null?0:Math.round(c.price/5)*5; };   // Costing price rounded to $5
+const listPrice=(sz,mode)=>{ const p=WHOLESALE&&WHOLESALE.prices&&WHOLESALE.prices[sz];
+  if(p) return mode==="retail"?p.rt:p.ws; const w=costingList(sz); return mode==="retail"?w*2:w; };
 const defaultPricing=(o,a)=>isSpec(o)?"none":((a&&+a.price>0)?"custom":"wholesale");
 const autoPrice=(o,a)=>{ const m=a.pricing||defaultPricing(o,a); if(m!=="wholesale"&&m!=="retail") return +a.price||0;
   const setup=a.setup!==undefined?a.setup:!(isReorder(o)||isSpec(o)); return listPrice(size(o),m)*qty(o)+(setup?SETUP_FEE:0); };
@@ -522,8 +532,8 @@ const received=o=>String(o.order.received||"").slice(0,10)||o.id.slice(0,4)+"-"+
 async function load(){
   showErr(null);
   try{
-    const [o,c,b]=await Promise.all([api("orders"),api("costing"),api("purchases")]);
-    ORDERS=o.orders||[]; BUYS=b.purchases||[]; mergeCost(c.costing);
+    const [o,c,b,w]=await Promise.all([api("orders"),api("costing"),api("purchases"),api("wholesale").catch(()=>({}))]);
+    ORDERS=o.orders||[]; BUYS=b.purchases||[]; mergeCost(c.costing); WHOLESALE=w.wholesale||null;
     renderAll();
   }catch(e){ showErr(e); $("orders").innerHTML='<div class="empty">Orders could not be loaded.</div>'; }
 }
@@ -665,7 +675,7 @@ function renderOrder(){
       '<div class="money"><div><b>'+(p?money(p):"–")+'</b><span>'+(sh?"quoted, incl. "+money(sh)+" S&amp;H":"quoted")+'</span></div><div><b>'+money(pd)+'</b><span>paid</span></div>'+
       '<div><b style="color:'+(p-pd>0.005?"var(--warn)":"var(--ok)")+'">'+(p?money(Math.max(0,p-pd)):"–")+'</b><span>still owed</span></div>'+
       '<div><b>'+(pr?money(pr-cst):"–")+'</b><span>profit · cost '+money(cst)+'</span></div></div>'+
-      '<p class="note" style="margin:8px 0 0">Cost is '+money(c.total)+' per clock × '+q+' from Costing. Wholesale is the Costing price at your '+COST.margin+'% margin ('+(c.price?money(c.price):"–")+') rounded to the nearest $5; retail is double.</p>'+
+      '<p class="note" style="margin:8px 0 0">Cost is '+money(c.total)+' per clock × '+q+' from Costing. Wholesale is your published price list ('+(WHOLESALE?'refreshed '+esc(String(WHOLESALE.updatedAt).slice(0,10)):'not refreshed yet, so Costing at '+COST.margin+'% rounded to $5')+'); retail is double. Costing today: '+(c.price?money(c.price):"–")+' per clock.</p>'+
       (()=>{ const bl=BUYS.filter(b=>b.order===o.id); if(!bl.length) return "";
         return '<p class="note" style="margin:8px 0 0">Bought for this order: '+bl.map(b=>esc(b.item||b.vendor)+' '+money(+b.amount||0)).join(" · ")+
           ' (total '+money(bl.reduce((s,b)=>s+(+b.amount||0),0))+'). The profit figure uses Costing, not these.</p>'; })()+
@@ -983,7 +993,37 @@ function costOut(){
     row("Filament",x=>money(x.fil))+row("Everything else",x=>money(x.other))+row("Scrap allowance",x=>money(x.scrap))+
     row("Cost per clock",x=>money(x.total),"big")+row("Price at "+COST.margin+"% margin",x=>x.price==null?"–":money(x.price));
   if(ORDERS.length) renderDash();
+  renderWs();
 }
+/* published wholesale list vs what Costing works out today */
+const WS_SIZES=[["516","516 mm"],["440","440 mm"],["363","363 mm"],["wall","Wall"]];
+function renderWs(){
+  const P=(WHOLESALE&&WHOLESALE.prices)||{};
+  const mine=$("wsUseMine").checked;
+  $("wsTable").innerHTML='<div class="sum"><div class="r"><span></span>'+WS_SIZES.map(x=>'<b class="note">'+x[1]+'</b>').join("")+'</div>'+
+    '<div class="r"><span>Costing price today</span>'+WS_SIZES.map(x=>{ const c=costPer(x[0]); return '<b>'+(c.price==null?"–":money(c.price))+'</b>'; }).join("")+'</div>'+
+    '<div class="r"><span>Rounded to $5</span>'+WS_SIZES.map(x=>'<b>'+money0(costingList(x[0]))+'</b>').join("")+'</div>'+
+    '<div class="r big"><span>Published wholesale'+(WHOLESALE&&WHOLESALE.updatedAt?' <span class="note">· '+esc(new Date(WHOLESALE.updatedAt).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}))+'</span>':'')+'</span>'+
+      WS_SIZES.map(x=>{ const p=P[x[0]], n=costingList(x[0]), diff=p&&p.ws!==n;
+        return mine?'<b><input type="number" min="0" step="5" inputmode="decimal" data-ws="'+x[0]+'" value="'+(p?p.ws:n)+'" style="width:100%;text-align:right" aria-label="'+x[1]+' wholesale"></b>'
+                   :'<b'+(diff?' style="color:var(--warn)"':'')+'>'+(p?money0(p.ws):'<span class="note">not yet</span>')+'</b>'; }).join("")+'</div>'+
+    '<div class="r"><span>Suggested retail</span>'+WS_SIZES.map(x=>{ const p=P[x[0]]; return '<b>'+(p?money0(p.rt):"–")+'</b>'; }).join("")+'</div></div>';
+  const stale=WS_SIZES.filter(x=>{ const p=P[x[0]]; return !p||p.ws!==costingList(x[0]); });
+  $("wsMsg").textContent=!WHOLESALE?"Not published yet: the wholesale page shows the prices written into it.":
+    stale.length?"Costing now works out differently for "+stale.map(x=>x[1]).join(", ")+". Refresh to update the wholesale page.":"Up to date with Costing.";
+}
+$("wsUseMine").addEventListener("change",renderWs);
+$("wsRefresh").addEventListener("click",async()=>{
+  const mine=$("wsUseMine").checked, prices={};
+  WS_SIZES.forEach(x=>{ const c=costPer(x[0]); let ws=costingList(x[0]);
+    if(mine){ const el=document.querySelector('#wsTable [data-ws="'+x[0]+'"]'); if(el) ws=Math.round(+el.value||0); }
+    if(ws>0) prices[x[0]]={ws,rt:ws*2,costing:c.price==null?0:Math.round(c.price*100)/100}; });
+  $("wsRefresh").disabled=true; $("wsMsg").textContent="Publishing…";
+  try{ const r=await api("wholesale",{method:"PUT",body:JSON.stringify({prices,setupFee:SETUP_FEE})}); WHOLESALE=r.wholesale; $("wsUseMine").checked=false; renderWs();
+    $("wsMsg").textContent="Published: "+WS_SIZES.filter(x=>prices[x[0]]).map(x=>x[1]+" "+money0(prices[x[0]].ws)).join(" · ")+". The wholesale page shows these now."; renderOrders(); }
+  catch(e){ $("wsMsg").textContent="Not published: "+e.message; }
+  $("wsRefresh").disabled=false;
+});
 ["cScrap","cMargin","cBatch"].forEach(id=>$(id).addEventListener("input",e=>{ const k={cScrap:"scrap",cMargin:"margin",cBatch:"batch"}[id];
   COST[k]=k==="batch"?Math.max(1,Math.round(+e.target.value)||1):(+e.target.value||0); costOut(); }));
 document.querySelectorAll("#costSize button").forEach(b=>b.addEventListener("click",()=>{ costSize=b.dataset.k; renderCost(); }));

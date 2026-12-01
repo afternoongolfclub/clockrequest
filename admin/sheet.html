@@ -307,9 +307,12 @@ $("pdf").addEventListener("click",()=>{
 
 (async()=>{
   try{
-    const [c,s]=await Promise.all([api("costing"),api("sheets")]);
+    const [c,s,w]=await Promise.all([api("costing"),api("sheets"),api("wholesale").catch(()=>({}))]);
     LIST=listPrices(c.costing); SHEETS=s.sheets||[];
-    $("listNote").textContent="List prices come from your Costing ("+(c.costing&&c.costing.margin)+"% margin, rounded to the nearest $5); retail starts at double. Change any price just for this customer.";
+    const P=w.wholesale&&w.wholesale.prices;     // the published wholesale list wins over today's Costing
+    if(P) Object.keys(P).forEach(k=>{ LIST[k]=P[k].ws; });
+    $("listNote").textContent=(P?"List prices are your published wholesale list (refreshed "+String(w.wholesale.updatedAt).slice(0,10)+")":
+      "List prices come from your Costing ("+(c.costing&&c.costing.margin)+"% margin, rounded to the nearest $5)")+"; retail starts at double. Change any price just for this customer.";
   }catch(e){ $("msg").textContent=e.message; }
   CUR=blank(); fill(); drawList();
 })();
