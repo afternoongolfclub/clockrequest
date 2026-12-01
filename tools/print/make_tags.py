@@ -6,7 +6,7 @@ REPO = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/repo'
 OUT = sys.argv[2] if len(sys.argv) > 2 else 'Club-Clocks-hang-tags.pdf'
 svg_in = lambda p: re.sub(r'<\?xml[^>]*\?>', '', open(os.path.join(REPO, p)).read())
 LOGO = svg_in('logo-light.svg')
-q = segno.make('https://clubclocks.netlify.app/assembly', error='q')
+q = segno.make('https://clocks.afternoongolfclub.com/assembly', error='q')
 q.save('/tmp/tagqr.svg', scale=10, border=1, dark='#1E4A3A', light=None, xmldecl=False, svgns=True)
 QR = open('/tmp/tagqr.svg').read(); m = re.search(r'width="(\d+)" height="(\d+)"', QR)
 QR = QR.replace(m.group(0), f'viewBox="0 0 {m.group(1)} {m.group(2)}"')
