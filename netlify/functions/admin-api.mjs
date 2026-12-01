@@ -13,6 +13,8 @@
  *   GET  /api/admin/orders              every order with its admin record
  *   GET  /api/admin/orders/<id>         one order, plus its build brief
  *   PUT  /api/admin/orders/<id>         save the admin record
+ *   POST /api/admin/orders              add an order made in the shop: a duplicate of an order ({from}),
+ *                                       a spec order with no customer ({spec:true}), or both
  *   GET  /api/admin/file/<id>/<name>    a crest file
  *   GET  /api/admin/costing             costing settings
  *   PUT  /api/admin/costing             save costing settings
@@ -39,6 +41,10 @@ const RECEIPT = /^p[a-z0-9]{6,24}-[a-z0-9]{4}\.(jpg|png|pdf)$/;
 const UPLOAD_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf' };
 const MAX_UPLOAD = 4.5 * 1024 * 1024;
 const rand4 = () => Math.random().toString(36).slice(2, 6).padEnd(4, '0');
+
+const SIZES = ['516', '440', '363'];
+const SIZE_LABEL = { 516: '516 mm (20.3 in)', 440: '440 mm (17.3 in)', 363: '363 mm (14.3 in)' };
+const PRICING = ['wholesale', 'retail', 'custom', 'none'];
 
 const PURCHASES = 'books/purchases.json';
 const CATS = ['filament', 'parts', 'packaging', 'tools', 'maintenance', 'shipping', 'other'];
@@ -174,6 +180,8 @@ function cleanAdmin(b, prev) {
   return {
     status,
     price: num(b.price),
+    pricing: PRICING.includes(b.pricing) ? b.pricing : (prev?.pricing || 'custom'),   // which price list the quote came from
+    setup: !!b.setup,                 // first-run setup fee included in the price
     ship: num(b.ship),               // shipping and handling charged on top, set per order by quantity and destination
     promised: str(b.promised, 10),
     payments: (Array.isArray(b.payments) ? b.payments : []).slice(0, 50).map((p) => ({
@@ -201,6 +209,102 @@ function cleanPurchase(b, id) {
   };
 }
 const purchaseList = (d) => (d && Array.isArray(d.purchases) ? d.purchases : []);
+
+// --- orders made in the shop: duplicates (reorders) and spec orders --------------------------
+const hex = (t) => (/#[0-9A-Fa-f]{6}/.exec(t || '') || [''])[0].toUpperCase();
+
+function newId(req) {
+  const lt = req.headers.get('x-local-time') || '';
+  const t = new Date().toISOString().replace(/\D/g, '');
+  const stamp = /^\d{8}-\d{6}$/.test(lt) ? lt.slice(0, 13) : `${t.slice(0, 8)}-${t.slice(8, 12)}`;
+  return `${stamp}-${rand4()}`;
+}
+
+function shopBrief(order, id, why) {
+  const c = order.customer || {}, f = order.filaments || {};
+  const json = { size: order.size, club_name: order.club_name, dial_text: order.dial_text || '', lower_line: order.lower_line || '',
+    crest: order.crest || '', ams: order.ams || [], printer: order.printer || 'p1s' };
+  return [
+    'Build the print files for this custom post clock order.', '',
+    `REQUEST ${id}`,
+    `- ${why}`,
+    `- Filed in the private repo afternoongolfclub/clock-pipeline at requests/${id}/ (order.json${order.crest ? ', crest' : ''}, this brief).`,
+    `- Run: python3 order_build.py requests/${id}/order.json`, '',
+    'ORDER',
+    `- ${order.spec ? 'Spec order (no customer yet)' : 'Club'}: ${c.club || '–'}`,
+    ...(c.contact ? [`- Contact: ${c.contact}`] : []), ...(c.email ? [`- Email: ${c.email}`] : []),
+    `- Quantity: ${c.quantity || 1}`, ...(c.needed_by ? [`- Needed by: ${c.needed_by}`] : []), ...(c.notes ? [`- Notes: ${c.notes}`] : []), '',
+    'CLOCK', `- Post clock · ${SIZE_LABEL[order.size] || order.size}`, '',
+    'LETTERING (raised gold relief in the accent filament)',
+    `- Arched over the dial: ${order.club_name || '(none)'}`,
+    `- On the dial, under the XII: ${order.dial_text || '(none)'}`,
+    `- Under the dial: ${order.lower_line || '(none)'}`, '',
+    'CREST', order.crest ? `- requests/${id}/${order.crest}` : '- None', '',
+    'FILAMENT (one per AMS slot)',
+    `- Dial: ${f.dial || '–'}`, `- Housing: ${f.housing || '–'}`, `- Accents: ${f.accents || '–'}`, `- Numerals: ${f.numerals || '–'}`, '',
+    `ORDER JSON (same as requests/${id}/order.json)`, JSON.stringify(json), '',
+    'DELIVER',
+    '- Use the post clock pipeline (order_build.py): it writes Bambu Studio 3MF plates for the P1S with AMS, colors in slots 1-4.',
+    "- If it stops on a lettering warning, tell me the cap heights rather than shortening the wording yourself.",
+    '- Flag anything that will not print cleanly at a 0.4 mm (0.016 in) nozzle before I slice it.',
+  ].join('\n');
+}
+
+async function createOrder(req, b) {
+  const id = newId(req);
+  const dir = `requests/${id}`;
+  const qty = String(Math.max(1, Math.min(500, parseInt(b.quantity, 10) || 1)));
+  const spec = !!b.spec;
+  let order, crestFiles = [], why;
+  if (b.from) {
+    if (!ID.test(b.from)) throw Object.assign(new Error('Bad order to copy'), { status: 400 });
+    const { data: src } = await readJSON(`requests/${b.from}/order.json`);
+    if (!src) throw Object.assign(new Error('No such order to copy'), { status: 404 });
+    order = JSON.parse(JSON.stringify(src));
+    delete order.spec;
+    const sc = src.customer || {};
+    order.customer = spec ? { club: str(b.label, 120).trim() || `${sc.club || src.club_name || ''} (spec)`, contact: '', email: '', phone: '' }
+                          : { club: sc.club || '', contact: sc.contact || '', email: sc.email || '', phone: sc.phone || '' };
+    order.reorder_of = b.from;
+    const listing = await gh(`contents/requests/${b.from}?ref=${BRANCH}`);
+    if (listing.ok) {
+      for (const f of await listing.json()) {
+        if (f.type !== 'file' || !FILE.test(f.name)) continue;
+        const r = await gh(`contents/requests/${b.from}/${f.name}?ref=${BRANCH}`, { headers: { Accept: 'application/vnd.github.raw' } });
+        if (r.ok) crestFiles.push([f.name, Buffer.from(await r.arrayBuffer())]);
+      }
+    }
+    why = `${spec ? 'Spec order copied' : 'Reorder'} from request ${b.from}: same design, crest and colors.`;
+  } else {
+    if (!spec) throw Object.assign(new Error('Say which order to copy, or make it a spec order'), { status: 400 });
+    const f = b.filaments || {};
+    const fil = { housing: str(f.housing, 80), accents: str(f.accents, 80), dial: str(f.dial, 80), numerals: str(f.numerals, 80) };
+    order = {
+      size: SIZES.includes(String(b.size)) ? String(b.size) : '516',
+      club_name: str(b.club_name, 40).toUpperCase(), dial_text: str(b.dial_text, 24), lower_line: str(b.lower_line, 30),
+      crest: '', printer: 'p1s',
+      filaments: fil,
+      customer: { club: str(b.label, 120).trim() || 'Spec stock', contact: '', email: '', phone: '' },
+    };
+    const ams = [hex(fil.housing), hex(fil.accents), hex(fil.dial), hex(fil.numerals)];
+    if (ams.every(Boolean)) order.ams = ams;          // otherwise the pipeline's default colors
+    why = 'Spec order made in the shop admin (no customer yet).';
+  }
+  if (spec) order.spec = true;
+  Object.assign(order.customer, { quantity: qty, needed_by: /^\d{4}-\d{2}-\d{2}$/.test(b.needed_by || '') ? b.needed_by : '', notes: str(b.notes, 1000) });
+  order.request_id = id;
+  order.received = new Date().toISOString();
+  if (order.crest && !crestFiles.some(([n]) => n === order.crest)) order.crest = crestFiles[0] ? crestFiles[0][0] : '';
+  const admin = {
+    status: 'new', price: 0, ship: 0, pricing: spec ? 'none' : 'wholesale', setup: false,
+    promised: '', payments: [], notes: '', history: [{ at: new Date().toISOString(), status: 'new' }], updatedAt: new Date().toISOString(),
+  };
+  for (const [name, buf] of crestFiles) await putFile(`${dir}/${name}`, buf, `${id}: crest from ${b.from}`);
+  await putFile(`${dir}/order.json`, Buffer.from(JSON.stringify(order, null, 1) + '\n'), `${spec ? 'Spec order' : 'Reorder'} ${id}: ${order.customer.club}`);
+  await putFile(`${dir}/brief.txt`, Buffer.from(shopBrief(order, id, why)), `${id}: brief`);
+  await putFile(`${dir}/admin.json`, Buffer.from(JSON.stringify(admin, null, 1) + '\n'), `Admin ${id}: new`);
+  return id;
+}
 
 async function listOrders() {
   const t = await tree();
@@ -243,6 +347,10 @@ export default async (req) => {
   try {
     if (parts[0] === 'orders' && parts.length === 1 && req.method === 'GET') {
       return json({ orders: await listOrders() });
+    }
+    if (parts[0] === 'orders' && parts.length === 1 && req.method === 'POST') {
+      const id = await createOrder(req, await req.json());
+      return json({ ok: true, id }, 201);
     }
     if (parts[0] === 'orders' && parts.length === 2 && ID.test(parts[1])) {
       const id = parts[1];

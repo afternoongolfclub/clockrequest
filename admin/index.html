@@ -81,6 +81,20 @@ label.f{display:block;font-size:12px;font-weight:600;color:var(--ink-2);margin:0
 .pill.ready{background:var(--green-wash);color:var(--green);border-color:#C3D8CC}
 .pill.delivered{background:#E6EFE9;color:var(--ok);border-color:#C3D8CC}
 .pill.cancelled{text-decoration:line-through;color:var(--muted)}
+.pill.spec{background:#F1EEE6;color:#5E5543;border-color:#DDD6C3}
+.pill.reorder{background:#EAF2EE;color:var(--green);border-color:#C3D8CC}
+/* price list and new-order forms */
+.seg2{display:inline-flex;border:1px solid var(--rule);border-radius:10px;overflow:hidden;flex-wrap:wrap}
+.seg2 button{appearance:none;border:0;border-right:1px solid var(--rule);background:var(--surface);font:600 13px var(--ui);padding:9px 12px;color:var(--ink-2);cursor:pointer;min-height:40px}
+.seg2 button:last-child{border-right:0}
+.seg2 button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:10px 0 2px}
+.chk input{width:18px;height:18px;margin:0}
+.newcard{background:var(--surface);border:1px solid var(--brass);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.newcard h2{margin:0 0 4px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:560px){.grid3{grid-template-columns:minmax(0,1fr)}}
+input[readonly]{background:var(--sunk);color:var(--ink-2)}
 @media (prefers-color-scheme:dark){.pill{filter:saturate(.8) brightness(.9)}}
 
 /* dashboard */
@@ -269,8 +283,10 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
       <input type="search" id="q" placeholder="Search club, contact or request" aria-label="Search orders">
       <div class="chips" id="chips"></div>
       <span class="sp" style="flex:1"></span>
+      <button class="btn" id="newSpec" type="button">+ Spec order</button>
       <button class="btn" id="reload" type="button">Refresh</button>
     </div>
+    <div id="specForm" hidden></div>
     <div class="orders" id="orders"><div class="empty">Loading orders…</div></div>
   </section>
 
@@ -367,6 +383,7 @@ pre.brief{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;bac
       <button class="btn" id="dClose" type="button">← Orders</button>
       <h2 id="dTitle">Order</h2>
       <span id="dPill"></span>
+      <button class="btn" id="dDup" type="button">Duplicate</button>
     </div>
     <div class="pbody" id="dBody"></div>
     <div class="pfoot">
@@ -480,7 +497,16 @@ const qty=o=>Math.max(1,parseInt((o.order.customer&&o.order.customer.quantity)||
 const size=o=>{ const r=String(o.order.size||"516").toLowerCase(), k=r.includes("wall")?"wall":r.replace(/\D/g,""); return SIZEL[k]?k:"516"; };
 const club=o=>(o.order.customer&&o.order.customer.club)||o.order.club_name||"Untitled";
 const status=o=>(o.admin&&o.admin.status)||"new";
-const price=o=>(o.admin&&+o.admin.price)||0;
+const SETUP_FEE=75;                                  // one-time, first run of a new design (see /wholesale)
+const isSpec=o=>!!(o.order&&o.order.spec);
+const isReorder=o=>!!(o.order&&o.order.reorder_of);
+// price lists: wholesale is the Costing price rounded to the nearest $5 (what /wholesale shows); retail is double
+const listPrice=(sz,mode)=>{ const c=costPer(sz); if(c.price==null) return 0; const w=Math.round(c.price/5)*5; return mode==="retail"?w*2:w; };
+const defaultPricing=(o,a)=>isSpec(o)?"none":((a&&+a.price>0)?"custom":"wholesale");
+const autoPrice=(o,a)=>{ const m=a.pricing||defaultPricing(o,a); if(m!=="wholesale"&&m!=="retail") return +a.price||0;
+  const setup=a.setup!==undefined?a.setup:!(isReorder(o)||isSpec(o)); return listPrice(size(o),m)*qty(o)+(setup?SETUP_FEE:0); };
+// a saved quote wins; otherwise an order is priced from the wholesale list by default (spec orders have no customer price)
+const price=o=>{ const a=o.admin||{}; if(+a.price>0) return +a.price; if(isSpec(o)) return 0; return autoPrice(o,a); };
 const ship=o=>(o.admin&&+o.admin.ship)||0;          // shipping and handling, on top of the price
 const billed=o=>price(o)+ship(o);
 const paid=o=>((o.admin&&o.admin.payments)||[]).reduce((s,p)=>s+(+p.amount||0),0);
@@ -510,7 +536,7 @@ function renderDash(){
   const committed=live.filter(o=>["approved","printing","ready","delivered"].includes(status(o))&&price(o)>0);
   const owed=committed.reduce((s,o)=>s+Math.max(0,billed(o)-paid(o)),0);
   const quoted=ORDERS.filter(o=>status(o)==="quoted");
-  const doneYear=ORDERS.filter(o=>status(o)==="delivered"&&received(o).startsWith(y));
+  const doneYear=ORDERS.filter(o=>status(o)==="delivered"&&received(o).startsWith(y)).filter(o=>!isSpec(o)||price(o)>0);   // unsold spec clocks aren't a loss
   const profit=doneYear.reduce((s,o)=>s+price(o)-cost(o),0);   // shipping and handling passes through, so profit is on the price
   const soon=ymd(new Date(Date.now()+14*864e5));
   const dueSoon=ORDERS.filter(o=>open(o)&&due(o)&&due(o)<=soon).sort((a,b)=>due(a).localeCompare(due(b)));
@@ -558,19 +584,20 @@ function renderDash(){
 function renderOrders(){
   const counts={all:ORDERS.length,open:ORDERS.filter(open).length};
   STATUSES.forEach(s=>counts[s[0]]=ORDERS.filter(o=>status(o)===s[0]).length);
-  const chips=[["open","Open"],["all","All"]].concat(STATUSES);
+  counts.spec=ORDERS.filter(isSpec).length;
+  const chips=[["open","Open"],["all","All"],["spec","Spec"]].concat(STATUSES);
   $("chips").innerHTML=chips.map(c=>'<button type="button" data-f="'+c[0]+'" aria-pressed="'+(filter===c[0])+'">'+c[1]+' '+(counts[c[0]]||0)+'</button>').join("");
   $("chips").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ filter=b.dataset.f; renderOrders(); }));
   const q=query.trim().toLowerCase();
-  const rows=ORDERS.filter(o=>filter==="all"||(filter==="open"?open(o):status(o)===filter))
+  const rows=ORDERS.filter(o=>filter==="all"||(filter==="open"?open(o):filter==="spec"?isSpec(o):status(o)===filter))
     .filter(o=>!q||[club(o),o.id,o.order.club_name,o.order.customer&&o.order.customer.contact,o.order.customer&&o.order.customer.email].join(" ").toLowerCase().includes(q));
   $("orders").innerHTML=rows.length?rows.map(o=>{
     const crest=o.files.includes("crest.png")?"crest.png":o.files.find(f=>f.startsWith("crest"));
     const th=crest?'<img alt="" loading="lazy"'+(crest==="crest.png"?'':' style="filter:none"')+' src="/api/admin/file/'+encodeURIComponent(o.id)+'/'+encodeURIComponent(crest)+'">':'<span>NO CREST</span>';
     const p=billed(o), bal=p-paid(o);
     return '<button class="orow" type="button" data-id="'+esc(o.id)+'"><span class="thumb">'+th+'</span><span><h3>'+esc(club(o))+'</h3>'+
-      '<span class="meta">'+esc(SIZEL[size(o)])+' × '+qty(o)+' · '+esc(o.order.club_name||"")+(due(o)?' · due '+esc(due(o)):'')+((o.photos||[]).length?' · '+o.photos.length+' photo'+(o.photos.length>1?'s':''):'')+'</span></span>'+
-      '<span class="r"><span class="pill '+status(o)+'">'+SLABEL[status(o)]+'</span><span class="num note">'+(p?money(p)+(bal>0.005&&status(o)!=="cancelled"?' · '+money(bal)+' owed':' · paid'):'no quote')+'</span></span></button>';
+      '<span class="meta">'+(isSpec(o)?'<b>Spec</b> · ':isReorder(o)?'Reorder · ':'')+esc(SIZEL[size(o)])+' × '+qty(o)+' · '+esc(o.order.club_name||"")+(due(o)?' · due '+esc(due(o)):'')+((o.photos||[]).length?' · '+o.photos.length+' photo'+(o.photos.length>1?'s':''):'')+'</span></span>'+
+      '<span class="r"><span class="pill '+status(o)+'">'+SLABEL[status(o)]+'</span><span class="num note">'+(isSpec(o)&&!p?'spec · cost '+money(cost(o)):p?money(p)+(bal>0.005&&status(o)!=="cancelled"?' · '+money(bal)+' owed':' · paid'):'no quote')+'</span></span></button>';
   }).join(""):'<div class="empty">No orders here.</div>';
   $("orders").querySelectorAll(".orow").forEach(b=>b.addEventListener("click",()=>openOrder(b.dataset.id)));
 }
@@ -582,9 +609,16 @@ let CUR=null, DIRTY=false;
 async function openOrder(id){
   const o=ORDERS.find(x=>x.id===id); if(!o) return;
   CUR={id, o, admin:JSON.parse(JSON.stringify(o.admin||{status:"new",price:0,payments:[],notes:"",promised:""})), brief:""};
+  // pricing defaults to the wholesale list; a quote saved before price lists existed stays as typed
+  if(!CUR.admin.pricing) CUR.admin.pricing=defaultPricing(o,CUR.admin);
+  if(CUR.admin.setup===undefined) CUR.admin.setup=!(isReorder(o)||isSpec(o));
+  const was=+CUR.admin.price||0;
+  if(CUR.admin.pricing==="wholesale"||CUR.admin.pricing==="retail") CUR.admin.price=autoPrice(o,CUR.admin);
+  const repriced=was>0&&Math.abs(was-CUR.admin.price)>0.005;
   DIRTY=false; $("dMsg").textContent=""; $("sheet").hidden=false; document.body.style.overflow="hidden";
   try{ if(location.hash!=="#order-"+id) history.pushState(null,"","#order-"+id); }catch(e){}
   renderOrder();
+  if(repriced){ DIRTY=true; $("dMsg").textContent="Price list changed since this quote ("+money(was)+" → "+money(CUR.admin.price)+"). Save to keep the new price."; }
   try{ const d=await api("orders/"+encodeURIComponent(id)); CUR.brief=d.brief||""; if(d.order) CUR.o.order=d.order; renderOrder(); }catch(e){ $("dMsg").textContent=e.message; }
   $("dClose").focus();
 }
@@ -602,7 +636,8 @@ function renderOrder(){
   const o=CUR.o, a=CUR.admin, od=o.order, cu=od.customer||{}, fl=od.filaments||{};
   const q=qty(o), c=costPer(size(o)), cst=c.total*q, pr=+a.price||0, sh=+a.ship||0, p=pr+sh, pd=(a.payments||[]).reduce((s,x)=>s+(+x.amount||0),0);
   $("dTitle").textContent=club(o);
-  $("dPill").innerHTML='<span class="pill '+esc(a.status||"new")+'">'+SLABEL[a.status||"new"]+'</span>';
+  $("dPill").innerHTML='<span class="pill '+esc(a.status||"new")+'">'+SLABEL[a.status||"new"]+'</span>'+
+    (isSpec(o)?' <span class="pill spec">Spec</span>':isReorder(o)?' <span class="pill reorder">Reorder</span>':'');
   const swatch=t=>{ const m=/#[0-9A-Fa-f]{6}/.exec(t||""); return (m?'<span class="sw" style="background:'+m[0]+'"></span>':'')+esc(String(t||"").replace(/#[0-9A-Fa-f]{6}/,"").trim()||"–"); };
   const ams=od.ams||[];
   const fileUrl=n=>"/api/admin/file/"+encodeURIComponent(o.id)+"/"+encodeURIComponent(n);
@@ -612,14 +647,21 @@ function renderOrder(){
     ((a.history||[]).length?'<p class="note" style="margin:8px 0 0">'+(a.history||[]).slice(-4).map(h=>esc(SLABEL[h.status]||h.status)+' '+esc(String(h.at).slice(0,10))).join(" → ")+'</p>':'')+
     (["ready","delivered"].includes(a.status)&&!(o.photos||[]).length?'<p class="note" id="dNoPhoto" style="margin:8px 0 0;color:var(--warn)">No photo of the finished clock yet: add one below.</p>':'')+'</div>'+
 
-    '<div class="card"><h2>Quote and payments</h2><div class="two">'+
-      '<div><label class="f" for="dPrice">Quoted price for the clocks ($)</label><input id="dPrice" type="number" min="0" step="0.01" inputmode="decimal" value="'+(pr||"")+'" placeholder="'+(c.price?(c.price*q).toFixed(2):"")+'"></div>'+
+    '<div class="card"><h2>Quote and payments</h2>'+
+      '<div class="seg2" id="dPricing" role="group" aria-label="Price list">'+
+        [["wholesale","Wholesale "+money0(listPrice(size(o),"wholesale"))],["retail","Retail "+money0(listPrice(size(o),"retail"))],["custom","Custom"]]
+          .concat(isSpec(o)?[["none","No price"]]:[]).map(x=>'<button type="button" data-m="'+x[0]+'" aria-pressed="'+(a.pricing===x[0])+'">'+x[1]+'</button>').join("")+'</div>'+
+      ((a.pricing==="wholesale"||a.pricing==="retail")?'<label class="chk"><input type="checkbox" id="dSetup"'+(a.setup?' checked':'')+'> First-run setup fee ('+money0(SETUP_FEE)+')'+(isReorder(o)?' · this is a reorder of the same design':'')+'</label>'+
+        '<p class="note" style="margin:2px 0 8px">'+money0(listPrice(size(o),a.pricing))+' per clock × '+q+(a.setup?' + '+money0(SETUP_FEE)+' setup':'')+' = '+money(pr)+'</p>':
+        a.pricing==="none"?'<p class="note" style="margin:8px 0">Spec order: built for stock, so there is no customer price yet. Pick a price list when it sells.</p>':'<div style="height:10px"></div>')+
+      '<div class="two">'+
+      '<div><label class="f" for="dPrice">Quoted price for the clocks ($)</label><input id="dPrice" type="number" min="0" step="0.01" inputmode="decimal" value="'+(pr||"")+'"'+(a.pricing==="custom"?'':' readonly')+' placeholder="'+(listPrice(size(o),"wholesale")?(listPrice(size(o),"wholesale")*q).toFixed(2):"")+'"></div>'+
       '<div><label class="f" for="dShip">Shipping and handling ($)</label><input id="dShip" type="number" min="0" step="0.01" inputmode="decimal" value="'+(sh||"")+'" placeholder="By quantity and destination"></div>'+
       '<div><label class="f" for="dPromised">Promised by</label><input id="dPromised" type="date" value="'+esc(a.promised||cu.needed_by||"")+'"></div></div>'+
       '<div class="money"><div><b>'+(p?money(p):"–")+'</b><span>'+(sh?"quoted, incl. "+money(sh)+" S&amp;H":"quoted")+'</span></div><div><b>'+money(pd)+'</b><span>paid</span></div>'+
       '<div><b style="color:'+(p-pd>0.005?"var(--warn)":"var(--ok)")+'">'+(p?money(Math.max(0,p-pd)):"–")+'</b><span>still owed</span></div>'+
       '<div><b>'+(pr?money(pr-cst):"–")+'</b><span>profit · cost '+money(cst)+'</span></div></div>'+
-      '<p class="note" style="margin:8px 0 0">Cost is '+money(c.total)+' per clock × '+q+' from Costing; at your '+COST.margin+'% margin the suggested price is '+(c.price?money(c.price*q):"–")+'.</p>'+
+      '<p class="note" style="margin:8px 0 0">Cost is '+money(c.total)+' per clock × '+q+' from Costing. Wholesale is the Costing price at your '+COST.margin+'% margin ('+(c.price?money(c.price):"–")+') rounded to the nearest $5; retail is double.</p>'+
       (()=>{ const bl=BUYS.filter(b=>b.order===o.id); if(!bl.length) return "";
         return '<p class="note" style="margin:8px 0 0">Bought for this order: '+bl.map(b=>esc(b.item||b.vendor)+' '+money(+b.amount||0)).join(" · ")+
           ' (total '+money(bl.reduce((s,b)=>s+(+b.amount||0),0))+'). The profit figure uses Costing, not these.</p>'; })()+
@@ -692,7 +734,10 @@ function renderOrder(){
   drawPays();
   $("dAddPay").addEventListener("click",()=>{ (a.payments=a.payments||[]).push({date:today(),amount:0,method:"Card",note:a.payments.length?"":"Deposit"}); dirty(); drawPays(); });
   $("dSteps").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ a.status=b.dataset.s; dirty(); renderOrder(); }));
-  $("dPrice").addEventListener("change",e=>{ a.price=+e.target.value||0; dirty(); renderOrder(); });
+  $("dPrice").addEventListener("change",e=>{ if(a.pricing!=="custom") return; a.price=+e.target.value||0; dirty(); renderOrder(); });
+  $("dPricing").querySelectorAll("[data-m]").forEach(b=>b.addEventListener("click",()=>{ a.pricing=b.dataset.m;
+    if(a.pricing==="wholesale"||a.pricing==="retail") a.price=autoPrice(o,a); else if(a.pricing==="none") a.price=0; dirty(); renderOrder(); }));
+  if($("dSetup")) $("dSetup").addEventListener("change",e=>{ a.setup=e.target.checked; a.price=autoPrice(o,a); dirty(); renderOrder(); });
   $("dShip").addEventListener("change",e=>{ a.ship=+e.target.value||0; dirty(); renderOrder(); });
   $("dPromised").addEventListener("change",e=>{ a.promised=e.target.value; dirty(); });
   $("dNotes").addEventListener("input",e=>{ a.notes=e.target.value; dirty(); });
@@ -706,6 +751,73 @@ $("dSave").addEventListener("click",async()=>{
     CUR.admin=r.admin; CUR.o.admin=r.admin; DIRTY=false; $("dMsg").textContent="Saved."; renderOrder(); renderDash(); renderOrders();
   }catch(e){ $("dMsg").textContent="Not saved: "+e.message; }
   btn.disabled=false;
+});
+
+/* ---------- new orders made here: duplicate (reorder) and spec ---------- */
+const localStamp=()=>{ const n=new Date(); return ymd(n).replace(/-/g,"")+"-"+pad(n.getHours())+pad(n.getMinutes())+pad(n.getSeconds()); };
+async function createOrder(body){
+  const r=await fetch("/api/admin/orders",{method:"POST",headers:{"content-type":"application/json","x-local-time":localStamp()},body:JSON.stringify(body),credentials:"same-origin"});
+  if(r.status===401){ location.href="/admin/"; throw new Error("Signed out"); }
+  const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||("Error "+r.status)); return j.id;
+}
+async function openNew(id){
+  ORDERS=(await api("orders")).orders||ORDERS; renderAll();
+  // the copied order's #order- entry becomes the plain page, so Back from the new order lands on the list
+  try{ if(location.hash.startsWith("#order-")) history.replaceState(null,"",location.pathname+location.search); }catch(e){}
+  openOrder(id);
+}
+$("dDup").addEventListener("click",()=>{
+  if(!CUR) return;
+  if($("dupCard")){ $("dupCard").remove(); return; }
+  const o=CUR.o;
+  const card=document.createElement("div"); card.className="newcard"; card.id="dupCard";
+  card.innerHTML='<h2>Duplicate this order</h2><p class="note" style="margin:0 0 10px">A new order with the same design, crest and colors'+(isSpec(o)?'':' for '+esc(club(o)))+'. It starts as New, on the wholesale price list with no setup fee.</p>'+
+    '<div class="grid3"><div><label class="f" for="dupQty">Quantity</label><input id="dupQty" type="number" min="1" max="500" step="1" inputmode="numeric" value="'+qty(o)+'"></div>'+
+    '<div><label class="f" for="dupBy">Needed by</label><input id="dupBy" type="date"></div>'+
+    '<div><label class="f" for="dupLabel">Label (spec orders)</label><input id="dupLabel" maxlength="120" placeholder="'+esc((o.order.club_name||club(o))+' stock')+'"></div></div>'+
+    '<label class="chk"><input type="checkbox" id="dupSpec"'+(isSpec(o)?' checked':'')+'> Spec order: build for stock, no customer yet</label>'+
+    '<div class="bacts"><button class="btn primary" id="dupGo" type="button">Create the copy</button><button class="btn" id="dupCancel" type="button">Cancel</button><span class="msg" id="dupMsg"></span></div>';
+  $("dBody").prepend(card); $("dupQty").focus();
+  $("dupCancel").addEventListener("click",()=>card.remove());
+  $("dupGo").addEventListener("click",async()=>{
+    if(DIRTY){ $("dupMsg").textContent="Save or discard the changes to this order first."; return; }
+    $("dupGo").disabled=true; $("dupMsg").textContent="Creating…";
+    try{
+      const id=await createOrder({from:o.id,quantity:+$("dupQty").value||1,needed_by:$("dupBy").value,spec:$("dupSpec").checked,label:$("dupLabel").value.trim()});
+      $("sheet").hidden=true; document.body.style.overflow=""; CUR=null; await openNew(id); $("dMsg").textContent="Copied from "+o.id+".";
+    }catch(e){ $("dupMsg").textContent="Not created: "+e.message; $("dupGo").disabled=false; }
+  });
+});
+// a spec order from scratch (no crest); to reuse a club's crest, duplicate that order as spec instead
+$("newSpec").addEventListener("click",()=>{
+  const box=$("specForm");
+  if(!box.hidden){ box.hidden=true; return; }
+  const last=ORDERS.find(o=>o.order.filaments&&o.order.filaments.housing)||{order:{filaments:{}}};
+  const f=last.order.filaments||{};
+  const opts=k=>[...new Set(ORDERS.map(o=>o.order.filaments&&o.order.filaments[k]).filter(Boolean))].map(v=>'<option value="'+esc(v)+'">').join("");
+  box.innerHTML='<div class="newcard"><h2>New spec order</h2><p class="note" style="margin:0 0 10px">Clocks built for stock or display, with no customer yet. To reuse a club’s crest, open that club’s order and choose <b>Duplicate</b> → Spec order instead.</p>'+
+    '<div class="grid3"><div><label class="f" for="sLabel">What it’s for</label><input id="sLabel" maxlength="120" placeholder="Pro shop display, show stock…"></div>'+
+    '<div><label class="f" for="sSize">Size</label><select id="sSize">'+Object.keys(SIZEL).map(k=>'<option value="'+k+'">'+esc(SIZEL[k])+'</option>').join("")+'</select></div>'+
+    '<div><label class="f" for="sQty">Quantity</label><input id="sQty" type="number" min="1" max="500" step="1" value="1" inputmode="numeric"></div></div>'+
+    '<div class="grid3" style="margin-top:10px"><div><label class="f" for="sName">Arched over the dial</label><input id="sName" maxlength="40" placeholder="CLUB CLOCKS"></div>'+
+    '<div><label class="f" for="sDial">On the dial, under the XII</label><input id="sDial" maxlength="24"></div>'+
+    '<div><label class="f" for="sLower">Under the dial</label><input id="sLower" maxlength="30"></div></div>'+
+    '<div class="grid3" style="margin-top:10px">'+[["housing","Housing"],["accents","Accents"],["dial","Dial"],["numerals","Numerals"]].map(x=>
+      '<div><label class="f" for="sF_'+x[0]+'">'+x[1]+' filament</label><input id="sF_'+x[0]+'" list="sL_'+x[0]+'" value="'+esc(f[x[0]]||"")+'" maxlength="80"><datalist id="sL_'+x[0]+'">'+opts(x[0])+'</datalist></div>').join("")+
+    '<div><label class="f" for="sBy">Needed by</label><input id="sBy" type="date"></div></div>'+
+    '<div style="margin-top:10px"><label class="f" for="sNotes">Notes</label><input id="sNotes" maxlength="1000"></div>'+
+    '<div class="bacts"><button class="btn primary" id="sGo" type="button">Create spec order</button><button class="btn" id="sCancel" type="button">Cancel</button><span class="msg" id="sMsg"></span></div></div>';
+  box.hidden=false; $("sLabel").focus();
+  $("sCancel").addEventListener("click",()=>{ box.hidden=true; });
+  $("sGo").addEventListener("click",async()=>{
+    $("sGo").disabled=true; $("sMsg").textContent="Creating…";
+    try{
+      const id=await createOrder({spec:true,label:$("sLabel").value.trim(),size:$("sSize").value,quantity:+$("sQty").value||1,
+        club_name:$("sName").value.trim(),dial_text:$("sDial").value.trim(),lower_line:$("sLower").value.trim(),needed_by:$("sBy").value,notes:$("sNotes").value.trim(),
+        filaments:{housing:$("sF_housing").value,accents:$("sF_accents").value,dial:$("sF_dial").value,numerals:$("sF_numerals").value}});
+      box.hidden=true; await openNew(id);
+    }catch(e){ $("sMsg").textContent="Not created: "+e.message; $("sGo").disabled=false; }
+  });
 });
 
 /* ---------- purchases ---------- */
