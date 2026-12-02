@@ -711,11 +711,11 @@ function drawMount(){
 }
 /* the toggle over the preview: flip between the full post and the desk clock (same choice as Stand) */
 Array.prototype.forEach.call(document.querySelectorAll("#pMount button"),function(b){
-  b.addEventListener("click",function(){ S.mount=b.getAttribute("data-m"); drawMount(); render(); });
+  b.addEventListener("click",function(){ S.mount=b.getAttribute("data-m"); buildStyles(); render(); });
 });
-window.addEventListener("cc-status",function(){ drawMount(); render(); });
+window.addEventListener("cc-status",function(){ buildStyles(); render(); });
 Array.prototype.forEach.call(document.querySelectorAll("#mountRow input"),function(r){
-  r.addEventListener("change",function(){ S.mount=r.value; drawMount(); render(); });
+  r.addEventListener("change",function(){ S.mount=r.value; buildStyles(); render(); });
 });
 function renderPost(){
   var g=PG && PG[sizeKey()]; if(!g) return;
@@ -945,9 +945,12 @@ function clockFig(id){
          '<span class="hcap"><small>Housing</small>'+Math.round(HOUSING_MM[key])+' mm<br>'+inch(HOUSING_MM[key])+' in</span>';
 }
 function paintCards(cols){
-  var ck=cols.join(); if(ck===cardKey) return; cardKey=ck;
-  Promise.all([picData("516"),picData("440"),picData("363"),picData("wall")]).then(function(ds){
-    var R={"516":ds[0],"440":ds[1],"363":ds[2],"wall":ds[3]}, tall=picRows(ds[0]), sc=CARD_H/(tall.bot-tall.top+1);
+  var dm=deskCards(), ck=cols.join()+(dm?"|desk":""); if(ck===cardKey) return; cardKey=ck;
+  var pre=dm?"desk_":"";
+  Promise.all([picData("516"),picData(pre+"516"),picData(pre+"440"),picData(pre+"363"),picData("wall")]).then(function(ds){
+    if(cardKey!==ck) return;
+    /* one scale for every card, set by the full 516 post clock, so desk clocks show shorter */
+    var R={"516":ds[1],"440":ds[2],"363":ds[3],"wall":ds[4]}, tall=picRows(ds[0]), sc=CARD_H/(tall.bot-tall.top+1);
     Array.prototype.forEach.call(document.querySelectorAll(".clockfig canvas"),function(cv){
       var k=cv.getAttribute("data-k"), d=R[k], rw=picRows(d);
       cv.width=d.w; cv.height=d.h;
@@ -956,7 +959,7 @@ function paintCards(cols){
       cv.style.height=(d.h*sc).toFixed(1)+"px"; cv.style.width=(d.w*sc).toFixed(1)+"px";
       cv.style.marginTop=(-rw.top*sc).toFixed(1)+"px"; cv.style.marginBottom=(-(d.h-1-rw.bot)*sc).toFixed(1)+"px";
       /* the line spans just the housing: from the top of the clock down HOUSING_MM */
-      var H=HEIGHT_MM[k]||+k, pxmm=(rw.bot-rw.top+1)*sc/H, hm=HOUSING_MM[k]||H*0.36;
+      var H=(dm&&DESK_MM[k])||HEIGHT_MM[k]||+k, pxmm=(rw.bot-rw.top+1)*sc/H, hm=HOUSING_MM[k]||H*0.36;
       var hl=cv.parentNode.querySelector(".hline"); hl.style.height=(hm*pxmm).toFixed(1)+"px"; hl.style.marginBottom=((H-hm)*pxmm).toFixed(1)+"px";
     });
   });
@@ -965,12 +968,17 @@ function renumber(){
   var n=0; Array.prototype.forEach.call(document.querySelectorAll(".sheet section.card"),function(c){
     if(c.hidden) return; n++; var st=c.querySelector(".step"); if(st) st.textContent=(n<10?"0":"")+n; });
 }
+/* with Desk chosen, the post clock cards show the desk clocks: picture, overall height and wording */
+function deskCards(){ return S.mount==="desk" && window.CC_DESK!==false; }
+function cardName(st){ var k=SIZE_OF[st.id]; return deskCards()&&DESK_MM[k] ? "Desk clock · "+DESK_MM[k]+" mm ("+inch(DESK_MM[k])+" in)" : st.name; }
+function cardDesc(st){ var k=SIZE_OF[st.id]; if(!(deskCards()&&DESK_MM[k])) return st.desc;
+  return "The "+k+" mm post clock on the desk stand, "+DESK_MM[k]+" mm ("+inch(DESK_MM[k])+" in) tall"+st.desc.replace(/^[^,]*,[^,]*/,"").replace(/^ tall/,""); }
 function buildStyles(){
   var h="";
   STYLES.forEach(function(st){
     var off = !PG;
     h+='<label class="lay"><input type="radio" name="style" value="'+st.id+'"'+(S.style===st.id?" checked":"")+(off?" disabled":"")+'>'+
-       '<span class="box">'+clockFig(st.id)+'<span class="nm">'+esc(st.name)+'</span><span class="ds">'+esc(off?"Preview loading…":st.desc)+'</span></span></label>';
+       '<span class="box">'+clockFig(st.id)+'<span class="nm">'+esc(cardName(st))+'</span><span class="ds">'+esc(off?"Preview loading…":cardDesc(st))+'</span></span></label>';
   });
   $("styles").innerHTML=h; cardKey=""; drawMount();
   if(S.fil && S.fil.body) paintCards([S.fil.body.hex,S.fil.accent.hex,S.fil.dial.hex,S.fil.numeral.hex]);
