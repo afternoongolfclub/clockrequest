@@ -160,7 +160,7 @@ var api=function(p,opt){return fetch("/api/club/"+slug+(p?"/"+p:""),Object.assig
 var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});};
 var money=function(n){return "$"+Number(n).toLocaleString("en-US");};
 var SIZE={"516":{t:"Post clock",s:"516 mm · 20.3 in",h:142},"440":{t:"Post clock",s:"440 mm · 17.3 in",h:121},"363":{t:"Post clock",s:"363 mm · 14.3 in",h:100},"wall":{t:"Wall clock",s:"229 mm · 9.0 in",h:64}};
-var sizeName=function(k){return k==="wall"?"Wall clock":k+" mm post clock";};
+var sizeName=function(k,m){return k==="wall"?"Wall clock":k+" mm "+(m==="desk"?"desk":"post")+" clock";};
 var hexOf=function(f){var m=String(f||"").match(/#[0-9a-f]{6}/i);return m?m[0]:"";};
 var colorName=function(f){return String(f||"").replace(/#[0-9a-f]{6}/i,"").replace(/^PLA\s+(Basic|Matte|Silk\+?|Metal)?\s*/i,"").trim();};
 var STATUS={new:"Received",quoted:"Quote sent",approved:"Approved",printing:"Printing",ready:"Ready",shipped:"Shipped",delivered:"Delivered",done:"Done",cancelled:"Cancelled"};
@@ -198,7 +198,7 @@ function render(j){
     var price=j.prices[d.size];
     return '<div class="design"><div class="face"><div class="crest" style="--hou:'+esc(hou)+';--acc:'+esc(acc)+'">'+
       (!d.hasCrest?'<span class="none">No crest</span>':d.oneColor?'<i class="cm" role="img" aria-label="Crest" style="--u:url(/api/club/'+slug+'/crest/'+encodeURIComponent(d.id)+')"></i>':'<img alt="Crest" loading="lazy" src="/api/club/'+slug+'/crest/'+encodeURIComponent(d.id)+'">')+'</div>'+
-      '<div><h3>'+esc(d.name)+'</h3><div class="meta">'+esc(sizeName(d.size))+(price?' · '+money(price.ws)+' each':'')+'</div></div></div>'+
+      '<div><h3>'+esc(d.name)+'</h3><div class="meta">'+esc(sizeName(d.size,d.mount))+(price?' · '+money(price.ws)+' each':'')+'</div></div></div>'+
       '<div class="lines"><div><span>Club name:</span> '+esc(d.club_name||"–")+'</div>'+(d.dial_text?'<div><span>Dial:</span> '+esc(d.dial_text)+'</div>':'')+
       (d.lower_line?'<div><span>Lower line:</span> '+esc(d.lower_line)+'</div>':'')+'</div><div class="chips">'+chips+'</div>'+
       '<a class="btn" href="'+order+'&design='+encodeURIComponent(d.id)+'">Order this design</a></div>';
@@ -212,13 +212,14 @@ function render(j){
   $("fees").innerHTML=
     '<div class="fee"><b>'+(j.setupWaived?"Waived":money(j.setupFee))+'</b><span>'+(j.setupWaived?"No setup fee on new designs for "+esc(c.name)+".":"One-time setup for a new design. Reorders of a saved design have no setup fee.")+'</span></div>'+
     '<div class="fee"><b>Included</b><span>Standard colors: Navy or Mistletoe Green housing, Gold or Bronze trim.</span></div>'+
-    '<div class="fee"><b>+'+money(j.customFee)+'</b><span>Per custom color, per order, based on availability.</span></div>';
+    '<div class="fee"><b>+'+money(j.customFee)+'</b><span>Per custom color, per order, based on availability.</span></div>'+
+    '<p class="sub" style="grid-column:1/-1;margin:2px 0 0"><b>Desk clocks:</b> any post clock can come on the desk stand instead, a shorter base for an office or shelf (413, 356 or 299 mm tall), at the same price. Choose <b>Desk</b> when you order.</p>';
   // orders
   if(!(j.orders||[]).length){$("orders").innerHTML='<div class="empty">No orders yet. Pick a design above to place your first one.</div>';}
   else $("orders").innerHTML='<table><thead><tr><th>Order</th><th class="hide-s">Date</th><th>Clock</th><th>Qty</th><th>Status</th><th></th></tr></thead><tbody>'+
     j.orders.map(function(o){var docs=[];if(o.quote)docs.push('<a href="'+esc(o.quote.url)+'">Quote '+esc(o.quote.no)+'</a>');if(o.invoice)docs.push('<a href="'+esc(o.invoice.url)+'">Invoice '+esc(o.invoice.no)+'</a>');
       var st=o.status||"new";
-      return '<tr><td>'+esc(o.number||"–")+'</td><td class="hide-s">'+esc(o.received)+'</td><td>'+esc(sizeName(o.size))+'<div class="sub" style="margin:0">'+esc(o.lettering)+'</div></td><td>'+esc(o.qty)+
+      return '<tr><td>'+esc(o.number||"–")+'</td><td class="hide-s">'+esc(o.received)+'</td><td>'+esc(sizeName(o.size,o.mount))+'<div class="sub" style="margin:0">'+esc(o.lettering)+'</div></td><td>'+esc(o.qty)+
         '</td><td><span class="st '+(st==="new"?"new":/done|delivered|shipped/.test(st)?"done":"")+'">'+esc(STATUS[st]||st)+'</span></td><td>'+docs.join("<br>")+'</td></tr>';}).join("")+'</tbody></table>';
   var b=j.business||{}; $("contact").innerHTML="Questions? "+[b.email?'<a href="mailto:'+esc(b.email)+'">'+esc(b.email)+'</a>':"",b.phone?'<a href="tel:'+esc(b.phone)+'">'+esc(b.phone)+'</a>':""].filter(Boolean).join(" · ")||"Club Clocks by Afternoon Golf Club";
 }

@@ -263,6 +263,15 @@ dialog.picker::backdrop{background:rgba(10,12,15,.45)}
 .tot b.price,.tot .price{color:var(--brass-ink);font-weight:700}
 footer.foot{border-top:1px solid var(--rule);padding-block:20px;color:var(--muted);font-size:12.5px}
 .styles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.mount{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}
+.mount .mlab{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-right:4px}
+.mopt{position:relative;cursor:pointer}
+.mopt input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.mopt span{display:flex;flex-direction:column;border:1px solid var(--rule);border-radius:10px;padding:7px 14px;background:var(--sunk);line-height:1.25}
+.mopt b{font-size:14px;font-weight:600}.mopt small{font-size:12px;color:var(--muted)}
+.mopt input:checked+span{border-color:var(--brass);box-shadow:0 0 0 2px var(--brass) inset}
+.mopt input:focus-visible+span{outline:2px solid var(--brass);outline-offset:2px}
+.mount .mnote{flex-basis:100%;font-size:12.5px;color:var(--muted)}
 @media (max-width:720px){.styles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:520px){.styles .clockfig{height:150px;gap:4px}}
 .hcap{display:none}
@@ -361,6 +370,12 @@ body.asm-open{overflow:hidden}
         <div class="cardhead"><span class="step">01</span><h2>Clock</h2></div>
         <p class="cardnote">A free-standing post clock that twist-locks together with no glue, in three heights, or the same housing made larger to hang on the wall.</p>
         <div class="styles" id="styles"></div>
+        <div class="mount" id="mountRow" role="radiogroup" aria-label="Stand">
+          <span class="mlab">Stand</span>
+          <label class="mopt"><input type="radio" name="mount" value="post" checked><span><b>Full post</b><small id="mPostH"></small></span></label>
+          <label class="mopt"><input type="radio" name="mount" value="desk"><span><b>Desk</b><small id="mDeskH"></small></span></label>
+          <span class="mnote" id="mNote"></span>
+        </div>
       </section>
 
       <section class="card" id="layoutCard" hidden>
@@ -585,7 +600,7 @@ var LAYOUTS=[
 /* opens on generic sample lettering the customer replaces with their own */
 var GENERIC={topA:"YOUR CLUB HERE", topB:"YOUR EVENT HERE", bottom:"EST. 19XX", dialA:"YOUR CLUB", dialB:"HERE"};
 var S={
-  style:"post516",
+  style:"post516", mount:"post",   /* mount: "post" (full post) or "desk" (desk adapter in place of the pedestal, eave and roof) */
   layout:"single",
   topA:GENERIC.topA, topB:GENERIC.topB,
   bottom:GENERIC.bottom, year:"2026", dial:"", dialA:GENERIC.dialA, dialB:GENERIC.dialB,
@@ -642,6 +657,21 @@ var HEIGHT_MM={"516":516,"440":440,"363":363,"wall":228.8};   /* overall height 
 /* height of the housing (the head piece, from where it sits on the column to the top), from the part manifests */
 var HOUSING_MM={"516":187.5,"440":168.8,"363":151.9,"wall":228.8};
 function sizeKey(){ return SIZE_OF[S.style]||"516"; }
+/* desk clocks: the desk adapter replaces the post's pedestal, eave and roof (round base + adapter + round post + head) */
+var DESK_MM={"516":413,"440":356,"363":299};
+function isDesk(){ return S.mount==="desk" && sizeKey()!=="wall"; }
+function drawMount(){
+  var k=sizeKey(), row=$("mountRow"); if(!row) return;
+  row.hidden=(k==="wall"); if(k==="wall") return;
+  $("mPostH").textContent=k+" mm ("+inch(+k)+" in) tall";
+  $("mDeskH").textContent=DESK_MM[k]+" mm ("+inch(DESK_MM[k])+" in) tall";
+  $("mNote").textContent=isDesk()?"Same head and post on a shorter stand: the desk adapter takes the place of the pedestal and roof. Same price.":
+    "Full height for a counter, pro shop or tee box. Desk is the same clock on a shorter stand for an office or shelf.";
+  Array.prototype.forEach.call(row.querySelectorAll("input"),function(r){ r.checked=(r.value===(S.mount||"post")); });
+}
+Array.prototype.forEach.call(document.querySelectorAll("#mountRow input"),function(r){
+  r.addEventListener("change",function(){ S.mount=r.value; drawMount(); render(); });
+});
 function renderPost(){
   var g=PG && PG[sizeKey()]; if(!g) return;
   var body=S.fil.body.hex, acc=S.fil.accent.hex, dial=S.fil.dial.hex, num=S.fil.numeral.hex;
@@ -895,11 +925,11 @@ function buildStyles(){
     h+='<label class="lay"><input type="radio" name="style" value="'+st.id+'"'+(S.style===st.id?" checked":"")+(off?" disabled":"")+'>'+
        '<span class="box">'+clockFig(st.id)+'<span class="nm">'+esc(st.name)+'</span><span class="ds">'+esc(off?"Preview loading…":st.desc)+'</span></span></label>';
   });
-  $("styles").innerHTML=h; cardKey="";
+  $("styles").innerHTML=h; cardKey=""; drawMount();
   if(S.fil && S.fil.body) paintCards([S.fil.body.hex,S.fil.accent.hex,S.fil.dial.hex,S.fil.numeral.hex]);
   Array.prototype.forEach.call($("styles").querySelectorAll("input"),function(r){
     r.addEventListener("change",function(){
-      S.style=r.value; $("layoutCard").hidden=isPost(); renumber(); crestNote();
+      S.style=r.value; $("layoutCard").hidden=isPost(); renumber(); crestNote(); drawMount();
       if(isPost() && S.topA===S.dialA) S.topA=GENERIC.topA;
       buildFields(); render();
     });
@@ -1208,7 +1238,8 @@ $("drop").addEventListener("drop",function(e){
 
 /* ---------- submit through Netlify Forms ---------- */
 function msg(t,cls){ var m=$("sendMsg"); m.textContent=t; m.className="submitmsg"+(cls?" "+cls:""); }
-function styleName(){ var s=STYLES.filter(function(x){return x.id===S.style;})[0]; return s?s.name:S.style; }
+function styleName(){ var s=STYLES.filter(function(x){return x.id===S.style;})[0], n=s?s.name:S.style;
+  return isDesk()?"Desk clock · "+DESK_MM[sizeKey()]+" mm ("+inch(DESK_MM[sizeKey()])+" in) tall: the "+sizeKey()+" mm post clock on the desk stand":n; }
 function filTxt(f){ return f.series+" "+f.name+" "+f.hex; }
 function specText(){
   var out=["Clock: "+styleName()];
@@ -1245,7 +1276,7 @@ function briefText(){
   if(val("fNotes")) o.push("- Notes: "+val("fNotes"));
   o.push("");
   o.push("CLOCK");
-  o.push("- "+styleName()+" (the standard Club Clocks post clock at this size)");
+  o.push("- "+styleName()+(isDesk()?" (the "+sizeKey()+" mm post clock with the desk adapter in place of the pedestal, eave and roof: round base + desk adapter + round post + head)":" (the standard Club Clocks post clock at this size)"));
   o.push("");
   o.push("LETTERING (raised gold relief in the accent filament)");
   o.push("- Arched over the dial: "+(S.topA||"(blank)")+(caps.t1?"  [preview cap height "+mmIn(caps.t1,1)+"]":""));
@@ -1263,7 +1294,7 @@ function briefText(){
     cc.forEach(function(c){ o.push("- "+c.series+" "+c.name+" "+c.hex+" for "+c.roles.join(" and ")); }); }
   o.push("");
   o.push("ORDER JSON (same as requests/"+ORDER_ID+"/order.json; save it yourself only if that folder is missing)");
-  o.push(JSON.stringify({size:sizeKey(), club_name:S.topA||"", dial_text:S.dial||"", lower_line:S.bottom||"",
+  o.push(JSON.stringify({size:sizeKey(), mount:isDesk()?"desk":"post", club_name:S.topA||"", dial_text:S.dial||"", lower_line:S.bottom||"",
     crest:S.logoName||"", ams:[f.body.hex,f.accent.hex,f.dial.hex,f.numeral.hex], printer:"p1s"}));
   o.push("");
   o.push("DELIVER");
@@ -1340,6 +1371,7 @@ syncHidden();
     var pane=$("paneBuild"); pane.insertBefore(bar,pane.firstChild);
     if(!d) return;
     if(BY_STYLE[d.size]) S.style=BY_STYLE[d.size];
+    S.mount=(d.mount==="desk"&&d.size!=="wall")?"desk":"post"; drawMount();
     if(d.size==="wall"){ S.layout="single"; if(d.dial_text) S.year=d.dial_text; }
     S.topA=d.club_name||""; S.bottom=d.lower_line||""; S.dial=d.dial_text||"";
     var f=d.filaments||{}, m={body:f.housing,accent:f.accents,dial:f.dial,numeral:f.numerals};

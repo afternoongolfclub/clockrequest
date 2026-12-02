@@ -92,7 +92,7 @@ export default async (req) => {
         const paid = (a.payments || []).reduce((s, p) => s + (+p.amount || 0), 0);
         const loc = locs.find((l) => l.id === a.location);
         return { id, number: a.number || '', received: String(o.received || '').slice(0, 10), club: c.club || '', contact: c.contact || '',
-          size: o.size || '', qty: +c.quantity || 1, lettering: o.club_name || '', status: a.status || 'new', promised: a.promised || '',
+          size: o.size || '', mount: o.mount === 'desk' ? 'desk' : 'post', qty: +c.quantity || 1, lettering: o.club_name || '', status: a.status || 'new', promised: a.promised || '',
           price: +a.price || 0, ship: +a.ship || 0, paid, spec: !!o.spec, clubPage: o.club_portal || '', location: loc ? loc.name : '',
           updated: String(a.updatedAt || o.received || '').slice(0, 10),
           quote: q ? { no: q.no, url: `/q/${q.token}`, status: q.status } : null, invoice: inv ? { no: inv.no, url: `/i/${inv.token}` } : null,

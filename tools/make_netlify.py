@@ -72,7 +72,8 @@ def build(t):
     # ---- replace every capability-backed block with the Netlify submit ----
     t = cut(t, '/* ---------- tabs ---------- */', '/* ---------- go ---------- */', r'''/* ---------- submit through Netlify Forms ---------- */
 function msg(t,cls){ var m=$("sendMsg"); m.textContent=t; m.className="submitmsg"+(cls?" "+cls:""); }
-function styleName(){ var s=STYLES.filter(function(x){return x.id===S.style;})[0]; return s?s.name:S.style; }
+function styleName(){ var s=STYLES.filter(function(x){return x.id===S.style;})[0], n=s?s.name:S.style;
+  return isDesk()?"Desk clock · "+DESK_MM[sizeKey()]+" mm ("+inch(DESK_MM[sizeKey()])+" in) tall: the "+sizeKey()+" mm post clock on the desk stand":n; }
 function filTxt(f){ return f.series+" "+f.name+" "+f.hex; }
 function specText(){
   var out=["Clock: "+styleName()];
@@ -109,7 +110,7 @@ function briefText(){
   if(val("fNotes")) o.push("- Notes: "+val("fNotes"));
   o.push("");
   o.push("CLOCK");
-  o.push("- "+styleName()+" (the standard Club Clocks post clock at this size)");
+  o.push("- "+styleName()+(isDesk()?" (the "+sizeKey()+" mm post clock with the desk adapter in place of the pedestal, eave and roof: round base + desk adapter + round post + head)":" (the standard Club Clocks post clock at this size)"));
   o.push("");
   o.push("LETTERING (raised gold relief in the accent filament)");
   o.push("- Arched over the dial: "+(S.topA||"(blank)")+(caps.t1?"  [preview cap height "+mmIn(caps.t1,1)+"]":""));
@@ -127,7 +128,7 @@ function briefText(){
     cc.forEach(function(c){ o.push("- "+c.series+" "+c.name+" "+c.hex+" for "+c.roles.join(" and ")); }); }
   o.push("");
   o.push("ORDER JSON (same as requests/"+ORDER_ID+"/order.json; save it yourself only if that folder is missing)");
-  o.push(JSON.stringify({size:sizeKey(), club_name:S.topA||"", dial_text:S.dial||"", lower_line:S.bottom||"",
+  o.push(JSON.stringify({size:sizeKey(), mount:isDesk()?"desk":"post", club_name:S.topA||"", dial_text:S.dial||"", lower_line:S.bottom||"",
     crest:S.logoName||"", ams:[f.body.hex,f.accent.hex,f.dial.hex,f.numeral.hex], printer:"p1s"}));
   o.push("");
   o.push("DELIVER");

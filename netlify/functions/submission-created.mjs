@@ -136,7 +136,7 @@ export async function fileRequest(payload, token, fetchImpl = fetch) {
         if (d) {
           order.design_id = d.id;
           // the same lettering and colors as a saved design: a reorder (no new setup)
-          const sameDesign = d.size === order.size && d.club_name === (order.club_name || '') && (d.dial_text || '') === (order.dial_text || '') &&
+          const sameDesign = d.size === order.size && (d.mount || 'post') === (order.mount || 'post') && d.club_name === (order.club_name || '') && (d.dial_text || '') === (order.dial_text || '') &&
             (d.lower_line || '') === (order.lower_line || '') && JSON.stringify(d.filaments || {}) === JSON.stringify(order.filaments || {});
           if (sameDesign && d.fromOrder) order.reorder_of = d.fromOrder;
         }
@@ -150,14 +150,14 @@ export async function fileRequest(payload, token, fetchImpl = fetch) {
   // keep the club's page up to date: this order in its list, and the design saved if it's new
   if (portal) {
     try {
-      const same = (d) => d.size === order.size && d.club_name === (order.club_name || '') && (d.dial_text || '') === (order.dial_text || '') &&
+      const same = (d) => d.size === order.size && (d.mount || 'post') === (order.mount || 'post') && d.club_name === (order.club_name || '') && (d.dial_text || '') === (order.dial_text || '') &&
         (d.lower_line || '') === (order.lower_line || '') && JSON.stringify(d.filaments || {}) === JSON.stringify(order.filaments || {});
       await updateJSON(`clubs/${portal.slug}.json`, (c) => {
         const designs = c.designs || [];
         const keep = designs.find((d) => d.id === order.design_id && same(d));
         const added = keep ? [] : [{
-          id, name: `${order.club_name || c.name} · ${order.size === 'wall' ? 'wall clock' : order.size + ' mm'}`,
-          size: order.size, club_name: order.club_name || '', dial_text: order.dial_text || '', lower_line: order.lower_line || '',
+          id, name: `${order.club_name || c.name} · ${order.size === 'wall' ? 'wall clock' : order.size + ' mm' + (order.mount === 'desk' ? ' desk' : '')}`,
+          size: order.size, mount: order.mount === 'desk' ? 'desk' : 'post', club_name: order.club_name || '', dial_text: order.dial_text || '', lower_line: order.lower_line || '',
           filaments: order.filaments || {}, ams: order.ams || [],
           crest: order.crest === 'crest.png' ? `${dir}/crest.png` : '', crestOriginal: order.crest && order.crest !== 'crest.png' ? `${dir}/${order.crest}` : (files.find(([p]) => /crest_original/.test(p)) || [''])[0],
           fromOrder: id, createdAt: order.received,

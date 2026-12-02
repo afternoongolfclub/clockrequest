@@ -221,7 +221,7 @@ export async function designFromOrder(id) {
   if (!o || !o.size) return null;
   const crest = o.crest === 'crest.png' ? `requests/${id}/crest.png` : '';
   const crestOriginal = o.crest && o.crest !== 'crest.png' ? `requests/${id}/${o.crest}` : '';
-  return { id, name: `${o.club_name || 'Design'} · ${o.size === 'wall' ? 'wall clock' : o.size + ' mm'}`, size: o.size,
+  return { id, name: `${o.club_name || 'Design'} · ${o.size === 'wall' ? 'wall clock' : o.size + ' mm' + (o.mount === 'desk' ? ' desk' : '')}`, size: o.size, mount: o.mount === 'desk' ? 'desk' : 'post',
     club_name: o.club_name || '', dial_text: o.dial_text || '', lower_line: o.lower_line || '', filaments: o.filaments || {}, ams: o.ams || [],
     crest, crestOriginal, fromOrder: id, createdAt: new Date().toISOString() };
 }

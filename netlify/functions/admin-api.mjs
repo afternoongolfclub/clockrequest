@@ -338,7 +338,7 @@ function newId(req) {
 
 function shopBrief(order, id, why) {
   const c = order.customer || {}, f = order.filaments || {};
-  const json = { size: order.size, club_name: order.club_name, dial_text: order.dial_text || '', lower_line: order.lower_line || '',
+  const json = { size: order.size, ...(order.mount === 'desk' ? { mount: 'desk' } : {}), club_name: order.club_name, dial_text: order.dial_text || '', lower_line: order.lower_line || '',
     crest: order.crest || '', ams: order.ams || [], printer: order.printer || 'p1s' };
   return [
     'Build the print files for this custom post clock order.', '',
@@ -397,6 +397,7 @@ async function createOrder(req, b) {
     const fil = { housing: str(f.housing, 80), accents: str(f.accents, 80), dial: str(f.dial, 80), numerals: str(f.numerals, 80) };
     order = {
       size: SIZES.includes(String(b.size)) ? String(b.size) : '516',
+      ...(b.mount === 'desk' && String(b.size) !== 'wall' ? { mount: 'desk' } : {}),
       club_name: str(b.club_name, 40).toUpperCase(), dial_text: str(b.dial_text, 24), lower_line: str(b.lower_line, 30),
       crest: '', printer: 'p1s',
       filaments: fil,

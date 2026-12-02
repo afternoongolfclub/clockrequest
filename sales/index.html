@@ -223,7 +223,7 @@ function drawOrders(){
       docs.unshift('<ul class="docs">'); docs.push('</ul>');
       if(!o.spec&&o.status!=="cancelled") docs.push('<button class="mini" type="button" data-new="quote" data-id="'+esc(o.id)+'">+ Quote</button><button class="mini" type="button" data-new="invoice" data-id="'+esc(o.id)+'">+ Invoice</button>');
       return '<tr><td><b>'+esc(o.number||"–")+'</b><div class="small muted">'+esc(o.received)+'</div></td><td>'+esc(o.club)+(o.contact?'<div class="small muted">'+esc(o.contact)+'</div>':'')+'</td>'+
-        '<td>'+esc(SIZEL[o.size]||o.size)+'<div class="small muted">'+esc(o.lettering)+'</div></td><td class="n">'+o.qty+'</td>'+
+        '<td>'+esc((SIZEL[o.size]||o.size)+(o.mount==="desk"?" · desk":""))+'<div class="small muted">'+esc(o.lettering)+'</div></td><td class="n">'+o.qty+'</td>'+
         '<td><span class="pill '+esc(o.status)+'">'+esc(STATUS[o.status]||o.status)+'</span>'+(o.location?'<div class="small muted">Printing at '+esc(o.location)+'</div>':'')+'</td>'+
         '<td>'+esc(o.promised||"–")+'</td><td class="n">'+(total(o)?money(total(o)):'<span class="muted">–</span>')+(o.paid&&total(o)?'<div class="small muted">'+(o.paid>=total(o)?'Paid':money(o.paid)+' paid')+'</div>':'')+'</td>'+
         '<td>'+docs.join("")+'</td></tr>'; }).join("")+'</tbody></table></div>';

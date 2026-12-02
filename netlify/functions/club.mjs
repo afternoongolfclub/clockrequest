@@ -46,7 +46,7 @@ export default async (req) => {
         if (!o) continue;
         const q = ((a && a.quotes) || []).filter((d) => d.status === 'sent' || d.status === 'accepted').pop();
         const inv = ((a && a.invoices) || []).filter((d) => d.status === 'sent').pop();
-        orders.push({ number: (a && a.number) || '', received: String(o.received || '').slice(0, 10), size: o.size, qty: (o.customer || {}).quantity || '1',
+        orders.push({ number: (a && a.number) || '', received: String(o.received || '').slice(0, 10), size: o.size, mount: o.mount === 'desk' ? 'desk' : 'post', qty: (o.customer || {}).quantity || '1',
           lettering: o.club_name || '', status: (a && a.status) || 'new',
           quote: q ? { no: q.no, url: `/q/${q.token}`, status: q.status } : null, invoice: inv ? { no: inv.no, url: `/i/${inv.token}` } : null });
       }

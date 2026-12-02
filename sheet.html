@@ -329,6 +329,7 @@ function draw(){
         (s.waive?'':'<p>We prepare your crest for print, lay out your lettering, send a preview to approve, and test-print the crest so the first clocks are right.</p>')+'</div></div>'+
       '<div class="s-sec"><h3>Colors</h3><div class="setup"><div class="fee">$15<small>per custom color, per order</small></div>'+
         '<p class="h">Standard colors are included.</p><p>Navy or Mistletoe Green housing, Gold or Bronze trim and lettering, white dial and black numerals. Any other color is a custom color, $15 per color per order, based on availability.</p></div></div>'+
+      '<p class="small" style="margin:8px 0 0"><b>Desk clocks:</b> Any post clock can also come on the desk stand, a shorter base for an office or shelf (413, 356 or 299 mm / 16.3, 14.0 or 11.8 in tall), at the same price.</p>'+
       (s.showEx&&ex?'<div class="s-sec"><h3>An example first order</h3><table style="width:100%;border-collapse:collapse;font-size:14px">'+
         '<tr><td style="padding:7px 0;border-bottom:1px solid var(--rule-soft)">'+exQty+' × '+esc(ex.c.name.toLowerCase())+' at '+money0(ex.z.ws)+'</td><td style="text-align:right;border-bottom:1px solid var(--rule-soft)">'+money0(exQty*ex.z.ws)+'</td></tr>'+
         '<tr><td style="padding:7px 0;border-bottom:1px solid var(--rule-soft)">Setup fee, first run</td><td style="text-align:right;border-bottom:1px solid var(--rule-soft)">'+(s.waive?'Waived <span style="color:var(--ok);font-weight:600">−'+money0(s.fee)+'</span>':money0(s.fee))+'</td></tr>'+

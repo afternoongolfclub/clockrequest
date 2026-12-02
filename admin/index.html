@@ -686,6 +686,7 @@ const isReorder=o=>!!(o.order&&o.order.reorder_of);
 // price lists: wholesale is the Costing price rounded to the nearest $5 (what /wholesale shows); retail is double
 let WHOLESALE=null;    // the published price list (config/wholesale_prices.json); null until first refresh
 const costingList=sz=>{ const c=costPer(sz); return c.price==null?0:Math.round(c.price/5)*5; };   // Costing price rounded to $5
+const isDeskO=o=>!!(o&&o.order&&o.order.mount==='desk'&&size(o)!=='wall');
 let CLUBS=[], TEAM=[], LOCS=[];   // sales reps; print locations
 const repName=id=>{ const r=TEAM.find(x=>x.id===id); return r?r.name:''; };
 const locName=id=>{ const l=LOCS.find(x=>x.id===id); return l?l.name:''; };          // club pages (Clubs tab); a club can have its own prices
@@ -764,7 +765,7 @@ function renderDash(){
     '<span class="pair"><i style="height:'+(tot[i]/mx*100).toFixed(1)+'%"></i><i class="out" style="height:'+(out[i]/mx*100).toFixed(1)+'%"></i></span>'+
     '<small>'+new Date(m+"-15").toLocaleString("en-US",{month:"short"})+'</small></div>').join("");
   $("barsNote").textContent=(pays.length||BUYS.length)?"From the payments on each order and the purchases you record.":"Nothing recorded yet: payments on orders and purchases show here.";
-  const li=(o,right)=>'<li data-id="'+esc(o.id)+'"><span>'+(onum(o)?'<span class="onum-t">'+esc(onum(o))+'</span> ':'')+esc(club(o))+' <span class="note">· '+esc(SIZEL[size(o)])+' × '+qty(o)+'</span></span><span class="num">'+right+'</span></li>';
+  const li=(o,right)=>'<li data-id="'+esc(o.id)+'"><span>'+(onum(o)?'<span class="onum-t">'+esc(onum(o))+'</span> ':'')+esc(club(o))+' <span class="note">· '+esc(SIZEL[size(o)])+(isDeskO(o)?' desk':'')+' × '+qty(o)+'</span></span><span class="num">'+right+'</span></li>';
   $("due").innerHTML=dueSoon.length?dueSoon.slice(0,8).map(o=>li(o,(due(o)<today()?'<b style="color:var(--warn)">overdue </b>':'')+esc(due(o)))).join(""):'<li class="note" style="cursor:default">Nothing due in the next two weeks.</li>';
   const owedL=committed.filter(o=>billed(o)-paid(o)>0.005);
   $("owed").innerHTML=owedL.length?owedL.map(o=>li(o,money(billed(o)-paid(o)))).join(""):'<li class="note" style="cursor:default">Nothing outstanding.</li>';
@@ -804,7 +805,7 @@ function renderOrders(){
     const th=crest?'<img alt="" loading="lazy"'+(crest==="crest.png"?'':' style="filter:none"')+' src="/api/admin/file/'+encodeURIComponent(o.id)+'/'+encodeURIComponent(crest)+'">':'<span>NO CREST</span>';
     const p=billed(o), bal=p-paid(o);
     return '<button class="orow" type="button" data-id="'+esc(o.id)+'"><span class="thumb">'+th+'</span><span><h3>'+(onum(o)?'<span class="onum-t">'+esc(onum(o))+'</span> ':'')+esc(club(o))+'</h3>'+
-      '<span class="meta">'+(isSpec(o)?'<b>Spec</b> · ':isReorder(o)?'Reorder · ':'')+esc(SIZEL[size(o)])+' × '+qty(o)+' · '+esc(o.order.club_name||"")+(due(o)?' · due '+esc(due(o)):'')+((o.photos||[]).length?' · '+o.photos.length+' photo'+(o.photos.length>1?'s':''):'')+(o.admin&&locName(o.admin.location)?' · 🖨 '+esc(locName(o.admin.location)):'')+(o.admin&&repName(o.admin.rep)?' · '+esc(repName(o.admin.rep)):'')+'</span></span>'+
+      '<span class="meta">'+(isSpec(o)?'<b>Spec</b> · ':isReorder(o)?'Reorder · ':'')+esc(SIZEL[size(o)])+(isDeskO(o)?' desk':'')+' × '+qty(o)+' · '+esc(o.order.club_name||"")+(due(o)?' · due '+esc(due(o)):'')+((o.photos||[]).length?' · '+o.photos.length+' photo'+(o.photos.length>1?'s':''):'')+(o.admin&&locName(o.admin.location)?' · 🖨 '+esc(locName(o.admin.location)):'')+(o.admin&&repName(o.admin.rep)?' · '+esc(repName(o.admin.rep)):'')+'</span></span>'+
       '<span class="r"><span class="pill '+status(o)+'">'+SLABEL[status(o)]+'</span><span class="num note">'+(isSpec(o)&&!p?'spec · cost '+money(cost(o)):p?money(p)+(bal>0.005&&status(o)!=="cancelled"?' · '+money(bal)+' owed':' · paid'):'no quote')+'</span></span></button>';
   }).join(""):'<div class="empty">No orders here.</div>';
   $("orders").querySelectorAll(".orow").forEach(b=>b.addEventListener("click",()=>openOrder(b.dataset.id)));
@@ -909,7 +910,8 @@ function renderOrder(){
       '<dt>Received</dt><dd>'+esc(received(o))+' · request '+esc(o.id)+'</dd></dl></div>'+
 
     '<div class="card"><h2>The clock</h2><dl class="kv">'+
-      '<dt>Size</dt><dd>'+(size(o)==="wall"?"":"Post clock ")+esc(SIZEL[size(o)])+'</dd>'+
+      '<dt>Size</dt><dd>'+(size(o)==="wall"?"":isDeskO(o)?"Desk clock ":"Post clock ")+esc(SIZEL[size(o)])+'</dd>'+
+      (size(o)!=="wall"?'<dt>Stand</dt><dd>'+(isDeskO(o)?'<b>Desk</b>: desk adapter in place of the pedestal, eave and roof':'Full post')+'</dd>':'')+
       '<dt>Arched name</dt><dd>'+esc(od.club_name||"–")+'</dd>'+
       '<dt>On the dial</dt><dd>'+esc(od.dial_text||"–")+'</dd>'+
       '<dt>Under the dial</dt><dd>'+esc(od.lower_line||"–")+'</dd>'+
@@ -1049,7 +1051,7 @@ function docLines(o,a,kind){
   else {
     const auto=a.pricing==="wholesale"||a.pricing==="retail", cc=customColors(o);
     const setup=a.setup&&auto?SETUP_FEE:0, colors=auto?cc.length*CUSTOM_FEE:0, clocks=Math.max(0,(+a.price||price(o))-setup-colors);
-    const what=(size(o)==="wall"?"Wall clock 229 mm (9.0 in)":"Post clock "+SIZEL[size(o)])+", custom lettering"+((o.files||[]).some(f=>/^crest/.test(f))?" and crest":"")+" — "+(o.order.club_name||club(o));
+    const what=(size(o)==="wall"?"Wall clock 229 mm (9.0 in)":(isDeskO(o)?"Desk clock ":"Post clock ")+SIZEL[size(o)])+", custom lettering"+((o.files||[]).some(f=>/^crest/.test(f))?" and crest":"")+" — "+(o.order.club_name||club(o));
     lines=[{desc:what,qty:q,unit:Math.round(clocks/q*100)/100}];
     if(setup) lines.push({desc:"Setup fee, first run of this design",qty:1,unit:setup});
     if(colors) cc.forEach(c=>lines.push({desc:"Custom color: "+String(c).replace(/\s*#[0-9A-Fa-f]{6}/,"").replace(/^PLA (Basic|Matte|Metal) /,"")+" (per order)",qty:1,unit:CUSTOM_FEE}));
@@ -1184,6 +1186,7 @@ $("newSpec").addEventListener("click",()=>{
   box.innerHTML='<div class="newcard"><h2>New spec order</h2><p class="note" style="margin:0 0 10px">Clocks built for stock or display, with no customer yet. To reuse a club’s crest, open that club’s order and choose <b>Duplicate</b> → Spec order instead.</p>'+
     '<div class="grid3"><div><label class="f" for="sLabel">What it’s for</label><input id="sLabel" maxlength="120" placeholder="Pro shop display, show stock…"></div>'+
     '<div><label class="f" for="sSize">Size</label><select id="sSize">'+Object.keys(SIZEL).map(k=>'<option value="'+k+'">'+esc(SIZEL[k])+'</option>').join("")+'</select></div>'+
+    '<div><label class="f" for="sMount">Stand</label><select id="sMount"><option value="post">Full post</option><option value="desk">Desk</option></select></div>'+
     '<div><label class="f" for="sQty">Quantity</label><input id="sQty" type="number" min="1" max="500" step="1" value="1" inputmode="numeric"></div></div>'+
     '<div class="grid3" style="margin-top:10px"><div><label class="f" for="sName">Arched over the dial</label><input id="sName" maxlength="40" placeholder="CLUB CLOCKS"></div>'+
     '<div><label class="f" for="sDial">On the dial, under the XII</label><input id="sDial" maxlength="24"></div>'+
@@ -1195,12 +1198,13 @@ $("newSpec").addEventListener("click",()=>{
     '<div style="margin-top:10px"><label class="f" for="sNotes">Notes</label><input id="sNotes" maxlength="1000"></div>'+
     '<div class="bacts"><button class="btn primary" id="sGo" type="button">Create spec order</button><button class="btn" id="sCancel" type="button">Cancel</button><span class="msg" id="sMsg"></span></div></div>';
   box.hidden=false; $("sLabel").focus();
+  const mnt=()=>{ $("sMount").disabled=$("sSize").value==="wall"; if($("sSize").value==="wall") $("sMount").value="post"; }; mnt(); $("sSize").addEventListener("change",mnt);
   ["housing","accents","dial","numerals"].forEach(k=>{ const sw=()=>{ $("sW_"+k).style.background=hexOf($("sF_"+k).value)||"transparent"; }; sw(); $("sF_"+k).addEventListener("change",sw); });
   $("sCancel").addEventListener("click",()=>{ box.hidden=true; });
   $("sGo").addEventListener("click",async()=>{
     $("sGo").disabled=true; $("sMsg").textContent="Creating…";
     try{
-      const id=await createOrder({spec:true,label:$("sLabel").value.trim(),size:$("sSize").value,quantity:+$("sQty").value||1,
+      const id=await createOrder({spec:true,label:$("sLabel").value.trim(),size:$("sSize").value,mount:$("sMount").value,quantity:+$("sQty").value||1,
         club_name:$("sName").value.trim(),dial_text:$("sDial").value.trim(),lower_line:$("sLower").value.trim(),needed_by:$("sBy").value,notes:$("sNotes").value.trim(),
         filaments:{housing:$("sF_housing").value,accents:$("sF_accents").value,dial:$("sF_dial").value,numerals:$("sF_numerals").value}});
       box.hidden=true; await openNew(id);
