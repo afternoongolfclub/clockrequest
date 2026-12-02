@@ -101,6 +101,19 @@ td a{color:var(--green);font-weight:600}
 .foot a{color:var(--muted)}
 [hidden]{display:none!important}
 
+/* ---------- staff: enter a paper order (/club/<slug>/enter) ---------- */
+body.emode .sheet{max-width:1100px}
+.egrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;align-items:start}
+@media (max-width:860px){.egrid{grid-template-columns:1fr}}
+.ecam{position:relative;display:flex;align-items:center;justify-content:center;border:2px dashed var(--rule);border-radius:12px;padding:22px;cursor:pointer;background:#FBFAF6;font-weight:600;color:var(--green)}
+.ecam input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.eimg{margin-top:10px;border:1px solid var(--rule);border-radius:10px;overflow:auto;max-height:70vh}.eimg img{display:block;width:100%}
+.eitem{border:1px solid var(--rule);border-radius:10px;padding:10px 12px;margin-top:8px;display:grid;grid-template-columns:1.2fr .9fr 1.6fr 70px 28px;gap:8px;align-items:end}
+@media (max-width:560px){.eitem{grid-template-columns:1fr 1fr}}
+.eitem select,.eitem input{width:100%;font:inherit;font-size:14.5px;padding:8px 9px;border:1px solid var(--rule);border-radius:8px;background:#fff}
+.eitem .x{border:0;background:none;font-size:18px;color:var(--muted);cursor:pointer;padding:6px}
+.unsure{box-shadow:0 0 0 2px #E3B341 inset!important;background:#FFF9E6!important}
+#enter input:not([type=file]){width:100%;font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--rule);border-radius:9px;background:#FBFAF6}
 /* ---------- members' order page (/club/<slug>/shop) ---------- */
 .sh-head{display:flex;gap:16px;align-items:center;margin-bottom:10px}
 .sh-head .rclub{font:700 12px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--brass-ink)}
@@ -183,6 +196,22 @@ body.rmode .sheet{max-width:1240px}
 #rs .tot{display:flex;justify-content:flex-end;gap:10px;margin-top:8px;font-weight:700;font-size:13px}
 #rs .tot span{display:inline-block;width:120px;border-bottom:1.5px solid #1C2620}
 #rs .rret{margin:14px 0 0;padding:10px 12px;border:1.5px solid var(--green);border-radius:8px;font-size:12.5px}
+.rtabs{display:flex;gap:6px;align-items:center;margin:0 0 10px;flex-wrap:wrap}
+.rtabs button{border:1px solid var(--rule);background:#fff;border-radius:999px;padding:6px 14px;font:600 13px var(--ui);color:var(--ink-2);cursor:pointer}
+.rtabs button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:#fff}
+#rs .rorder2{margin:10px 0 0;font-size:12.5px;color:#3E4A43}
+#rs .pf-top{display:flex;gap:14px;align-items:center;justify-content:space-between;border-bottom:3px solid var(--green);padding-bottom:10px}
+#rs .pf-qr{display:flex;gap:8px;align-items:center;font-size:10.5px;color:#66716A;text-align:right;max-width:2.4in}
+#rs .pf-qr .q{width:.85in;height:.85in;flex:none;line-height:0}#rs .pf-qr .q svg{width:100%;height:100%}
+#rs .pf-prices{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;font-size:12px}
+#rs .pf-prices span{background:#F6F1E2;border-radius:6px;padding:4px 9px}
+#rs .pf-item{border:1.5px solid #1C2620;border-radius:8px;padding:8px 10px;margin-top:8px}
+#rs .pf-item .row{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:12px;margin:3px 0}
+#rs .pf-item .lab{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#66716A;width:88px;flex:none}
+#rs .bx{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+#rs .bx i{width:13px;height:13px;border:1.5px solid #1C2620;border-radius:2px;display:inline-block}
+#rs .cells{display:flex}#rs .cells i{width:.205in;height:.27in;border:1px solid #9AA39E;border-left:0;display:block}#rs .cells i:first-child{border-left:1px solid #9AA39E}
+#rs .qtyb{display:inline-block;width:.5in;height:.27in;border:1px solid #9AA39E}
 #rs .rorder{display:flex;gap:22px;align-items:center;margin:18px 0 0;padding:16px 18px;border:2px solid var(--green);border-radius:12px}
 #rs .rorder h2{margin:0 0 6px;font-size:19px}
 #rs .rorder ol{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:#3E4A43}
@@ -195,7 +224,7 @@ body.rmode .sheet{max-width:1240px}
 @media print{
   @page{size:letter;margin:0}
   html,body{background:#fff!important}
-  body.rmode .top,body.rmode .foot,#retail>:not(.rgrid),.red{display:none!important}
+  body.rmode .top,body.rmode .foot,#retail>:not(.rgrid),.red,.rtabs{display:none!important}
   body.rmode .sheet{margin:0;max-width:none;box-shadow:none;border-radius:0}
   body.rmode main.body{padding:0}
   .rgrid{display:block}
@@ -253,9 +282,11 @@ body.rmode .sheet{max-width:1240px}
           <label for="rPay">Payment</label><input type="text" id="rPay" maxlength="300" placeholder="Pay at the pro shop or charge to your member account">
           <label for="rTax">Tax note (optional)</label><input type="text" id="rTax" maxlength="120" placeholder="Prices include sales tax">
           <label for="rNote">Other notes (optional)</label><textarea id="rNote" maxlength="500" placeholder="Clocks are made to order; allow about 3 weeks."></textarea>
-          <div class="rbar"><button class="btn" type="button" id="rPrint">Save as PDF</button><span class="rmsg" id="rMsg"></span></div>
+          <div class="rbar"><button class="btn" type="button" id="rPrint">Save the info sheet as PDF</button><span class="rmsg" id="rMsg"></span></div>
         </div>
-        <div class="rpw"><div class="paper"><div id="rs"></div></div></div>
+        <div><div class="rtabs" role="tablist"><button type="button" data-v="info" aria-pressed="true">Info sheet</button><button type="button" data-v="paper" aria-pressed="false">Paper order form</button>
+          <a class="btn ghost" id="rEnter" href="#" style="margin-left:auto">Enter a paper order</a></div>
+        <div class="rpw"><div class="paper"><div id="rs"></div></div></div></div>
       </div>
     </div>
 
@@ -299,6 +330,33 @@ body.rmode .sheet{max-width:1240px}
       <div id="sDone" hidden class="gate" style="max-width:520px"><h1>Thanks, your order is in</h1><p id="sDoneMsg"></p><p><a href="#" id="sAgain">Order another clock</a></p></div>
       <div id="sClosed" hidden class="gate"><h1 id="sClosedT">Not open right now</h1><p id="sClosedMsg"></p></div>
     </div>
+
+    <!-- staff: enter a member's paper order form, from a photo -->
+    <div id="enter" hidden>
+      <p class="sub" style="margin-bottom:6px"><a href="#" id="eBack" style="color:var(--green);font-weight:600">← Back to your club page</a></p>
+      <h2>Enter a paper order</h2>
+      <p class="sub">Take a photo of a member's filled-in order form. We read it and fill in the order below; check it against the photo, fix anything, then enter it. The photo is kept with the order.</p>
+      <div class="egrid">
+        <div>
+          <label class="ecam"><input type="file" id="ePhoto" accept="image/*" capture="environment"><span>📷 Take a photo of the form</span></label>
+          <div class="eimg" id="eImgWrap" hidden><img id="eImg" alt="The paper order form"></div>
+          <p class="sub" id="eRead" style="margin-top:8px"></p>
+        </div>
+        <form id="eForm" autocomplete="off">
+          <div class="sgrid"><div><label class="lab2" for="eName">Name</label><input id="eName" maxlength="80"></div>
+            <div><label class="lab2" for="eMember">Member number</label><input id="eMember" maxlength="40"></div>
+            <div><label class="lab2" for="ePhone">Phone</label><input id="ePhone" maxlength="40"></div>
+            <div><label class="lab2" for="eEmail">Email</label><input id="eEmail" maxlength="120"></div>
+            <div style="grid-column:1/-1"><label class="lab2" for="eNote">Notes</label><input id="eNote" maxlength="300"></div></div>
+          <h3 style="font:600 16px var(--display);color:var(--green);margin:18px 0 0">Clocks</h3>
+          <div id="eItems"></div>
+          <button class="btn ghost" type="button" id="eAdd" style="margin-top:8px">+ Another clock</button>
+          <div class="stotal"><span id="eTotal"></span><button class="btn" type="submit" id="eGo">Enter the order</button></div>
+          <div class="err" id="eErr" role="alert"></div>
+        </form>
+      </div>
+      <div id="eDone" hidden class="gate" style="max-width:520px"><h1>Entered</h1><p id="eDoneMsg"></p><p><a href="#" id="eAgain">Enter another form</a></p></div>
+    </div>
     <div id="app" hidden>
       <div class="ooo" id="ooo" hidden></div>
       <p class="lede" id="welcome"></p>
@@ -319,7 +377,7 @@ body.rmode .sheet{max-width:1240px}
       <section>
         <h2>Sell to your members</h2>
         <p class="sub">Set your own retail prices and make a one-page info sheet with your crest and a QR code members scan to order online. Print it, post it in the pro shop or email it as a PDF.</p>
-        <a class="btn brass" id="retailLink" href="#">Make your retail info sheet</a>
+        <a class="btn brass" id="retailLink" href="#">Make your retail info sheet</a> <a class="btn ghost" id="enterLink" href="#">Enter a paper order</a>
       </section>
 
       <section>
@@ -351,7 +409,7 @@ var STATUS={new:"Received",quoted:"Quote sent",approved:"Approved",printing:"Pri
 if(!slug){show("notfound");return;}
 
 var MODE=(location.pathname.split("/")[3]||"").toLowerCase();   /* "retail": the club's retail order form */
-function show(which){["loading","gate","notfound","app","retail","shop"].forEach(function(id){$(id).hidden=id!==which;}); document.body.classList.toggle("rmode",which==="retail");}
+function show(which){["loading","gate","notfound","app","retail","shop","enter"].forEach(function(id){$(id).hidden=id!==which;}); document.body.classList.toggle("rmode",which==="retail"); document.body.classList.toggle("emode",which==="enter");}
 function load(){
   if(MODE==="shop"){ loadShop(); return; }
   api("me").then(function(j){
@@ -359,7 +417,7 @@ function load(){
     if(j._status===401){ if(j.name){$("clubName").textContent=j.name;$("gateTitle").textContent=j.name;document.title=j.name+" · Club Clocks";} show("gate"); $("code").focus(); return;}
     if(j.error){$("loading").textContent=j.error;return;}
     render(j); $("signout").hidden=false;
-    if(MODE==="retail"){ retailInit(j); show("retail"); } else show("app");
+    if(MODE==="retail"){ retailInit(j); show("retail"); } else if(MODE==="enter"){ enterInit(j); show("enter"); } else show("app");
   }).catch(function(){$("loading").textContent="Couldn't load your page. Check your connection and refresh.";});
 }
 $("gate").addEventListener("submit",function(e){
@@ -377,7 +435,7 @@ function render(j){
   $("welcome").textContent=c.welcome||("Welcome back"+(c.contact?", "+c.contact.split(" ")[0]:"")+". Order clocks for "+c.name+" here, with your crest and colors already set up.");
   if(j.ooo){$("ooo").hidden=false;$("ooo").innerHTML="<b>Heads up:</b> "+esc(j.ooo.message||"We're out of the shop for a bit, so new orders may take a little longer.");}
   var order="/?club="+encodeURIComponent(slug);
-  $("retailLink").href="/club/"+slug+"/retail";
+  $("retailLink").href="/club/"+slug+"/retail"; $("enterLink").href="/club/"+slug+"/enter";
   // saved designs
   var h=(j.designs||[]).slice().reverse().map(function(d){
     var f=d.filaments||{}, hou=hexOf(f.housing)||"#1E4A3A", acc=hexOf(f.accents)||"#C2A458";
@@ -413,7 +471,7 @@ function render(j){
 }
 
 /* ---------- retail order form: the club's own prices, for its members; saved to the club, printed to PDF ---------- */
-var RJ=null, RT=null, RS=null;
+var RJ=null, RT=null, RS=null, RVIEW="info";
 var DESK_MM={"516":413,"440":356,"363":299}, NAMES={"516":"Post clock","440":"Post clock","363":"Post clock","wall":"Wall clock"};
 var PIC_H={"516":146,"440":125,"363":103,"wall":62};
 function shopUrl(){ return location.origin+"/club/"+slug+"/shop"; }
@@ -444,6 +502,10 @@ function retailInit(j){
   $("rSug").textContent="Suggested retail: "+sizes.map(function(k){ return (k==="wall"?"wall":k)+" "+rMoney(j.prices[k].rt); }).join(" · ")+". Only you set these; members never see your cost.";
   var ed=$("red");
   ed.addEventListener("input",rRead); ed.addEventListener("change",rRead);
+  [].forEach.call(document.querySelectorAll(".rtabs button"),function(b){ b.addEventListener("click",function(){ RVIEW=b.getAttribute("data-v");
+    [].forEach.call(document.querySelectorAll(".rtabs button"),function(x){ x.setAttribute("aria-pressed",x===b?"true":"false"); });
+    $("rPrint").textContent=RVIEW==="paper"?"Save the paper order form as PDF":"Save the info sheet as PDF"; rDraw(); }); });
+  $("rEnter").href="/club/"+slug+"/enter";
   $("rPrint").addEventListener("click",function(){ rFlush(); rFit(true); setTimeout(function(){ window.print(); },60); });
   window.addEventListener("afterprint",function(){ rFit(false); });
   $("rBack").addEventListener("click",function(e){ e.preventDefault(); location.href="/club/"+slug; });
@@ -507,11 +569,31 @@ function rDraw(){
     '<p class="rinc">'+inc+(RS.taxNote?' '+esc(RS.taxNote)+'.':'')+'</p>'+
     (RS.online?'<div class="rorder"><div style="flex:1"><h2>Order online</h2><ol><li>Scan the code with your phone camera.</li><li>Pick your clock'+(desk?' and stand':'')+(RS.personalize?', and add your line on the dial':'')+'.</li>'+
       '<li>Send it. '+esc(c.name)+' confirms your order'+(RS.payment?' and how to pay':'')+'.</li></ol><div class="url">'+esc(url.replace("https://",""))+'</div></div>'+
-      '<div class="rqr">'+qrSvg(url)+'</div></div>':
-      '<div class="rorder"><div><h2>To order</h2><p style="margin:0;font-size:12.5px">Ask at '+esc(RS.returnTo||"the pro shop")+'.</p></div></div>')+
+      '<div class="rqr">'+qrSvg(url)+'</div></div><p class="rorder2"><b>Rather order in person?</b> Pick up an order form at '+esc(RS.returnTo||"the pro shop")+', fill it in and hand it back there.</p>':
+      '<div class="rorder"><div><h2>To order</h2><p style="margin:0;font-size:12.5px">Pick up an order form at '+esc(RS.returnTo||"the pro shop")+', fill it in and hand it back there.</p></div></div>')+
     (det.length?'<div class="rdet">'+det.join("")+'</div>':'')+
     '<div class="rfoot"><span>'+esc(c.name)+'</span><span>Club Clocks</span></div>';
+  if(RVIEW==="paper") $("rs").innerHTML=paperForm(c,crest,desk,dl,url);
   rFit(false);
+}
+/* the paper order form for members who order in person: laid out so a photo of it reads cleanly (boxes, one clock per block) */
+function paperForm(c,crest,desk,dl,url){
+  var price=RS.sizes.map(function(k){ return '<span>'+(k==="wall"?"Wall clock":k+" mm post")+' <b>'+rMoney(RS.prices[k])+'</b>'+(desk&&k!=="wall"?' · desk <b>'+rMoney(RS.desk[k])+'</b>':'')+'</span>'; }).join("");
+  var cells=function(n){ var h=""; for(var i=0;i<n;i++) h+="<i></i>"; return '<span class="cells">'+h+'</span>'; };
+  var item=function(n){ return '<div class="pf-item"><div class="row"><span class="lab">Clock '+n+'</span>'+RS.sizes.map(function(k){ return '<span class="bx"><i></i>'+(k==="wall"?"Wall":k+" mm")+'</span>'; }).join("")+
+    (desk?'<span class="lab" style="width:auto;margin-left:8px">Stand</span><span class="bx"><i></i>Post</span><span class="bx"><i></i>Desk</span>':'')+
+    '<span class="lab" style="width:auto;margin-left:auto">Qty</span><span class="qtyb"></span></div>'+
+    (RS.personalize?'<div class="row"><span class="lab">Line on the dial<br>(optional)</span>'+cells(24)+'</div>':'')+'</div>'; };
+  return '<div class="pf-top"><div style="display:flex;gap:14px;align-items:center">'+crest+'<div><div class="rclub">'+esc(c.name)+'</div><h1 style="font-size:23px">Club clock order form</h1></div></div>'+
+      (RS.online?'<div class="pf-qr"><span>Prefer to order online? Scan this.</span><span class="q">'+qrSvg(url)+'</span></div>':'')+'</div>'+
+    '<div class="pf-prices">'+price+'</div>'+
+    '<h2>Your details</h2><div class="rf"><div>Name</div><div>Member number</div><div>Phone</div><div>Email</div></div>'+
+    '<h2>Your clocks</h2><p style="margin:0 0 2px;font-size:11.5px;color:#66716A">Tick one size'+(desk?' and one stand':'')+' for each clock.'+(RS.personalize?' Print your dial line in capitals, one letter per box (up to 24).':'')+'</p>'+
+    item(1)+item(2)+item(3)+
+    '<div class="rf" style="margin-top:14px"><div>Notes</div><div>Total</div></div>'+
+    '<div class="rret"><b>Hand this form in at '+esc(RS.returnTo||"the pro shop")+(dl?' by '+esc(dl):'')+'.</b> '+(RS.payment?esc(RS.payment)+'. ':'')+(RS.note?esc(RS.note):'')+'</div>'+
+    '<div class="rf" style="margin-top:12px;grid-template-columns:1fr 1fr 1fr"><div>Received by (staff)</div><div>Date</div><div>Paid</div></div>'+
+    '<div class="rfoot"><span>'+esc(c.name)+'</span><span>Club Clocks</span></div>';
 }
 
 /* ---------- members' order page: public, the club's own prices ---------- */
@@ -608,6 +690,65 @@ function customInit(d){
 }
 function cCount(x){ var k=x.id==="cTopA"?"topA":x.id==="cDial"?"dial":"bottom", n=x.value.trim().length, lim=+x.getAttribute("data-lim"), c=$("cc_"+k);
   c.textContent=(k==="dial"&&!n)?"optional":n+" / "+lim; c.className="cnt"+(n>lim?" over":""); }
+
+/* ---------- staff: a paper order form, from a photo ---------- */
+var EJ=null, EPHOTO="", EITEMS=[];
+function enterInit(j){
+  EJ=j; var r=j.retail||{};
+  $("eBack").addEventListener("click",function(e){ e.preventDefault(); location.href="/club/"+slug; });
+  if(!r.sizes||!r.sizes.length){ $("eForm").innerHTML='<p class="sub">Set up your retail prices first, on <a href="/club/'+slug+'/retail">your retail info sheet</a>.</p>'; return; }
+  EITEMS=[{size:r.sizes[0],mount:"post",dial:"",qty:1}]; eDraw();
+  $("eAdd").addEventListener("click",function(){ eSync(); EITEMS.push({size:r.sizes[0],mount:"post",dial:"",qty:1}); eDraw(); });
+  $("ePhoto").addEventListener("change",function(){ var f=this.files&&this.files[0]; if(f) ePhotoIn(f); });
+  $("eForm").addEventListener("submit",eSubmit);
+  $("eAgain").addEventListener("click",function(e){ e.preventDefault(); location.reload(); });
+}
+function ePrice(it){ var r=EJ.retail; return it.mount==="desk"&&it.size!=="wall"?(r.desk&&r.desk[it.size])||r.prices[it.size]:r.prices[it.size]; }
+function eDraw(){
+  var r=EJ.retail, desk=EJ.desk!==false&&r.showDesk!==false;
+  $("eItems").innerHTML=EITEMS.map(function(it,i){
+    return '<div class="eitem" data-i="'+i+'"><div><label class="lab2">Clock</label><select data-k="size">'+r.sizes.map(function(k){ return '<option value="'+k+'"'+(it.size===k?" selected":"")+'>'+(k==="wall"?"Wall clock":k+" mm")+'</option>'; }).join("")+'</select></div>'+
+      '<div><label class="lab2">Stand</label><select data-k="mount"'+(desk?'':' disabled')+'><option value="post">Full post</option><option value="desk"'+(it.mount==="desk"?" selected":"")+'>Desk</option></select></div>'+
+      '<div><label class="lab2">Line on the dial</label><input data-k="dial" maxlength="24" value="'+esc(it.dial||"")+'"'+(r.personalize===false?' disabled':'')+'></div>'+
+      '<div><label class="lab2">Qty</label><input data-k="qty" type="number" min="1" max="20" value="'+(it.qty||1)+'"></div>'+
+      '<button class="x" type="button" data-rm="'+i+'" aria-label="Remove this clock"'+(EITEMS.length<2?' hidden':'')+'>×</button></div>'; }).join("");
+  [].forEach.call(document.querySelectorAll("#eItems [data-k]"),function(x){ x.addEventListener("input",eTotal); x.addEventListener("change",eTotal); });
+  [].forEach.call(document.querySelectorAll("#eItems [data-rm]"),function(b){ b.addEventListener("click",function(){ eSync(); EITEMS.splice(+b.getAttribute("data-rm"),1); eDraw(); }); });
+  eTotal();
+}
+function eSync(){ [].forEach.call(document.querySelectorAll("#eItems .eitem"),function(row){ var it=EITEMS[+row.getAttribute("data-i")];
+  [].forEach.call(row.querySelectorAll("[data-k]"),function(x){ var k=x.getAttribute("data-k"); it[k]=k==="qty"?Math.max(1,Math.min(20,parseInt(x.value,10)||1)):x.value; }); }); }
+function eTotal(){ eSync(); var t=EITEMS.reduce(function(s,it){ return s+(ePrice(it)||0)*(it.qty||1); },0); $("eTotal").textContent="Total "+rMoney(Math.round(t*100)/100); }
+function ePhotoIn(file){
+  var img=new Image(), url=URL.createObjectURL(file);
+  img.onload=function(){
+    var M=1800, k=Math.min(1,M/Math.max(img.width,img.height)), c=document.createElement("canvas");
+    c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    EPHOTO=c.toDataURL("image/jpeg",0.82); URL.revokeObjectURL(url);
+    $("eImg").src=EPHOTO; $("eImgWrap").hidden=false; $("eRead").textContent="Reading the form…";
+    api("read-form",{method:"POST",body:JSON.stringify({photo:EPHOTO})}).then(function(j){
+      if(!j.ok){ $("eRead").textContent=j.error||"Couldn't read it. Fill in the order from the photo."; return; }
+      var f=j.form, un=f.unsure||[];
+      $("eName").value=f.name||""; $("eMember").value=f.member||""; $("ePhone").value=f.phone||""; $("eEmail").value=f.email||""; $("eNote").value=f.note||"";
+      [["name","eName"],["member","eMember"],["phone","ePhone"],["email","eEmail"]].forEach(function(p){ $(p[1]).classList.toggle("unsure",un.indexOf(p[0])>=0||!$(p[1]).value&&p[0]==="name"); });
+      if(f.items&&f.items.length) EITEMS=f.items.map(function(it){ return {size:it.size||EJ.retail.sizes[0],mount:it.mount||"post",dial:it.dial||"",qty:it.qty||1}; });
+      eDraw();
+      $("eRead").textContent="Filled in from the photo. Check every field against it"+(un.length?"; the highlighted ones were hard to read":"")+", then enter the order.";
+    }).catch(function(){ $("eRead").textContent="Couldn't read it. Fill in the order from the photo."; });
+  };
+  img.src=url;
+}
+function eSubmit(e){
+  e.preventDefault(); eSync(); $("eErr").textContent="";
+  if(!$("eName").value.trim()){ $("eErr").textContent="Add the member's name."; $("eName").focus(); return; }
+  $("eGo").disabled=true; $("eGo").textContent="Entering…";
+  api("paper",{method:"POST",body:JSON.stringify({photo:EPHOTO,member:{name:$("eName").value,member:$("eMember").value,phone:$("ePhone").value,email:$("eEmail").value,note:$("eNote").value},items:EITEMS})})
+    .then(function(j){ $("eGo").disabled=false; $("eGo").textContent="Enter the order";
+      if(!j.ok){ $("eErr").textContent=(j.error||"That didn't go through.")+(j.entered&&j.entered.length?" Already entered: "+j.entered.join(", ")+".":""); return; }
+      $("eForm").hidden=true; document.querySelector(".egrid").hidden=true; $("eDone").hidden=false;
+      $("eDoneMsg").textContent=(j.numbers.length>1?"Orders ":"Order ")+j.numbers.join(", ")+" for "+$("eName").value.trim()+(EPHOTO?", with the photo of the form":"")+". They're on your club page under Your orders."; window.scrollTo(0,0); })
+    .catch(function(){ $("eGo").disabled=false; $("eGo").textContent="Enter the order"; $("eErr").textContent="Couldn't reach us. Try again."; });
+}
 load();
 })();
 </script>
