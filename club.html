@@ -170,6 +170,8 @@ body.rmode .sheet{max-width:1240px}
 #rs{width:8.5in;min-height:11in;padding:.5in .55in;margin:0 auto;color:#1C2620;font:12.5px/1.45 var(--ui);transform-origin:top left}
 .rpw{overflow:auto}
 #rs .rh{display:flex;gap:16px;align-items:center;border-bottom:3px solid var(--green);padding-bottom:12px}
+#rs .rbadge{width:82px;height:82px;flex:none;display:block}
+#rs{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #rs .rcrest{width:74px;height:74px;flex:none;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center;border:4px solid var(--brass)}
 #rs .rcrest i{width:72%;height:72%;background:var(--brass);-webkit-mask:var(--u) center/contain no-repeat;mask:var(--u) center/contain no-repeat}
 #rs .rcrest img{width:72%;height:72%;object-fit:contain;background:#fff;border-radius:50%}
@@ -474,6 +476,29 @@ function render(j){
 var RJ=null, RT=null, RS=null, RVIEW="info";
 var DESK_MM={"516":413,"440":356,"363":299}, NAMES={"516":"Post clock","440":"Post clock","363":"Post clock","wall":"Wall clock"};
 var PIC_H={"516":146,"440":125,"363":103,"wall":62};
+/* crest badge: housing-color disc, trim-color ring, crest in the trim color (one-color crests) or as sent */
+var BADGE={}, BLANK="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+function badgeUrl(d,hou,acc){
+  var key=d.id+hou+acc; if(BADGE[key]) return BADGE[key];
+  BADGE[key]=BLANK;
+  var img=new Image(); img.crossOrigin="anonymous";
+  img.onload=function(){
+    try{
+      var S=300, cv=document.createElement("canvas"); cv.width=cv.height=S; var x=cv.getContext("2d");
+      x.beginPath(); x.arc(S/2,S/2,S/2-2,0,Math.PI*2); x.fillStyle=acc; x.fill();
+      x.beginPath(); x.arc(S/2,S/2,S/2-16,0,Math.PI*2); x.fillStyle=d.oneColor?hou:"#fff"; x.fill();
+      var k=Math.min(S*0.62/img.width,S*0.62/img.height), w=img.width*k, h=img.height*k;
+      if(d.oneColor){ var t=document.createElement("canvas"); t.width=Math.ceil(w); t.height=Math.ceil(h); var tx=t.getContext("2d");
+        tx.drawImage(img,0,0,w,h); tx.globalCompositeOperation="source-in"; tx.fillStyle=acc; tx.fillRect(0,0,w,h); x.drawImage(t,(S-w)/2,(S-h)/2); }
+      else x.drawImage(img,(S-w)/2,(S-h)/2,w,h);
+      BADGE[key]=cv.toDataURL("image/png");
+    }catch(e){ BADGE[key]=img.src; }
+    [].forEach.call(document.querySelectorAll(".rbadge"),function(el){ el.src=BADGE[key]; });
+  };
+  img.onerror=function(){ delete BADGE[key]; };
+  img.src="/api/club/"+slug+"/crest/"+encodeURIComponent(d.id);
+  return BADGE[key];
+}
 function shopUrl(){ return location.origin+"/club/"+slug+"/shop"; }
 function qrSvg(text){
   if(typeof qrcode!=="function") return "";
@@ -506,7 +531,8 @@ function retailInit(j){
     [].forEach.call(document.querySelectorAll(".rtabs button"),function(x){ x.setAttribute("aria-pressed",x===b?"true":"false"); });
     $("rPrint").textContent=RVIEW==="paper"?"Save the paper order form as PDF":"Save the info sheet as PDF"; rDraw(); }); });
   $("rEnter").href="/club/"+slug+"/enter";
-  $("rPrint").addEventListener("click",function(){ rFlush(); rFit(true); setTimeout(function(){ window.print(); },60); });
+  $("rPrint").addEventListener("click",function(){ rFlush(); rFit(true);
+    var tries=0, go=function(){ var b=document.querySelector("#rs .rbadge"); if(b&&b.src===BLANK&&tries++<30){ setTimeout(go,100); return; } window.print(); }; setTimeout(go,60); });
   window.addEventListener("afterprint",function(){ rFit(false); });
   $("rBack").addEventListener("click",function(e){ e.preventDefault(); location.href="/club/"+slug; });
   window.addEventListener("resize",function(){ rFit(false); });
@@ -540,8 +566,8 @@ function rFit(printing){
 function rDraw(){
   var j=RJ, c=j.club, d=(j.designs||[]).filter(function(x){return x.id===RS.design;})[0], f=d&&d.filaments||{};
   var hx=function(v,dflt){ var m=String(v||"").match(/#[0-9a-f]{6}/i); return m?m[0]:dflt; };
-  var crest=!d||!d.hasCrest?"":'<div class="rcrest" style="background:'+esc(hx(f.housing,"#1E4A3A"))+';border-color:'+esc(hx(f.accents,"#C2A458"))+'">'+
-    (d.oneColor?'<i style="--u:url(/api/club/'+slug+'/crest/'+encodeURIComponent(d.id)+');background:'+esc(hx(f.accents,"#C2A458"))+'"></i>':'<img alt="" src="/api/club/'+slug+'/crest/'+encodeURIComponent(d.id)+'">')+'</div>';
+  /* the crest badge is drawn into one picture, so it prints even when the browser leaves out background colors */
+  var crest=!d||!d.hasCrest?"":'<img class="rbadge" alt="'+esc(c.name)+' crest" src="'+esc(badgeUrl(d,hx(f.housing,"#1E4A3A"),hx(f.accents,"#C2A458")))+'">';
   var desk=RS.showDesk&&j.desk!==false;
   var prods=RS.sizes.map(function(k){
     var dkOn=desk&&k!=="wall";
