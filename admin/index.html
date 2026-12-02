@@ -357,7 +357,7 @@ table.inv button.lnk{appearance:none;border:0;background:none;padding:0;font:600
     </div>
     <div id="iPanel"></div>
     <div class="card" style="padding:6px 10px"><div style="overflow-x:auto"><table class="inv" id="invTable"></table></div></div>
-    <p class="note" id="iNote" style="margin-top:8px">Every approved order with a price gets an invoice automatically, from its accepted quote or its price list. If the order's total changes before the invoice is emailed or paid, it's remade to match. You and your sales reps can still make invoices by hand on any order. Payments recorded here go on the order, like the ones you add there.</p>
+    <p class="note" id="iNote" style="margin-top:8px">Every approved order with a price that isn't paid in full gets an invoice automatically, from its accepted quote or its price list. If the order's total changes before the invoice is emailed or paid, it's remade to match. You and your sales reps can still make invoices by hand on any order. Payments recorded here go on the order, like the ones you add there.</p>
   </section>
 
   <section id="v-buy" role="tabpanel" aria-labelledby="t-buy" hidden>
@@ -1572,7 +1572,7 @@ function invVisible(rows){
     (!q||[club(r.o),onum(r.o),r.d.no,r.email,(r.o.order.customer||{}).contact,r.d.by&&r.d.by.name].join(" ").toLowerCase().includes(q)));
 }
 /* ---------- automatic invoices ----------
-   Every order that's approved or further along, has a price, and has no invoice yet gets one, made from
+   Every order that's approved or further along, has a price, isn't paid in full, and has no invoice yet gets one, made from
    its accepted quote or its price list. An automatic invoice nobody has emailed or been paid on is
    remade when the order's total changes (new S&H, a price change). Runs when the admin loads and
    after an order saves; anything you make or edit by hand is left alone. */
@@ -1587,6 +1587,17 @@ async function autoInvoices(onlyId){
       const a=o.admin||{}; if(!BILLABLE.includes(status(o))||!(billed(o)>0)) continue;
       if(CUR&&CUR.o===o&&DIRTY) continue;
       const live=(a.invoices||[]).filter(d=>d.status!=="withdrawn");
+      // paid in full: no automatic invoice. One made for an order that was already paid (nothing emailed,
+      // no payment recorded against it, every payment dated before it) is withdrawn.
+      if(paid(o)>=billed(o)-0.005){
+        for(const d of live.filter(d=>d.auto&&!(d.emailed||[]).length)){
+          const pays=a.payments||[];
+          if(pays.some(p=>String(p.note||"").includes(d.no))||pays.some(p=>String(p.date||"")>String(d.createdAt||"").slice(0,10))) continue;
+          const r=await api("orders/"+encodeURIComponent(o.id)+"/docs/"+encodeURIComponent(d.no)+"/withdraw",{method:"POST",body:"{}"});
+          o.admin=Object.assign({},o.admin,r.admin); if(CUR&&CUR.o===o) mergeDocs(r.admin); made++;
+        }
+        continue;
+      }
       const { lines, ship }=docLines(o,a,"invoice");
       if(!lines.length||!(lines.reduce((t,l)=>t+l.qty*l.unit,0)>0)) continue;
       const want=Math.round((lines.reduce((t,l)=>t+l.qty*l.unit,0)+(+ship||0))*100)/100;
