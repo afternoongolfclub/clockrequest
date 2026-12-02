@@ -125,6 +125,14 @@ td a{color:var(--green);font-weight:600}
 .sqty{max-width:120px}
 .sgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 @media (max-width:560px){.sgrid{grid-template-columns:1fr}}
+.cf{margin-top:12px}
+.cf label{font-size:12.5px;font-weight:600;color:var(--ink-2);display:flex;justify-content:space-between;gap:10px;margin-bottom:4px}
+.cf .cnt{font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}.cf .cnt.over{color:var(--bad)}
+.cfils{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
+@media (max-width:480px){.cfils{grid-template-columns:1fr}}
+.cfils .cfl{display:flex;gap:8px;align-items:center}
+.cfils i{width:26px;height:26px;border-radius:7px;border:1px solid rgba(128,128,128,.4);flex:none}
+.cfils select{flex:1;min-width:0;font:inherit;font-size:14.5px;padding:9px 10px;border:1px solid var(--rule);border-radius:9px;background:#fff}
 .scustom{margin:14px 0 0;border:1px solid var(--rule);border-radius:12px;padding:12px 14px;background:#FBFAF6}
 .sck{display:flex;gap:10px;align-items:flex-start;cursor:pointer}.sck input{margin-top:4px}
 .sck small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
@@ -265,8 +273,14 @@ body.rmode .sheet{max-width:1240px}
             <input id="sDial" maxlength="24" placeholder="e.g. J. SMITH or 2026 CLUB CHAMPION"></div>
           <div id="sCustomRow" class="scustom" hidden>
             <label class="sck"><input type="checkbox" id="sCustom"> <span><b>Make it custom</b> <span id="sCustomPrice"></span><small id="sCustomDesc"></small></span></label>
-            <div id="sCustomBox" hidden><label for="sCustomReq" class="lab2">What would you like? (the club confirms it with you before it's made)</label>
-              <textarea id="sCustomReq" maxlength="400" rows="3" placeholder="e.g. my name arched over the dial instead of the club name, Mistletoe Green housing with gold trim"></textarea></div>
+            <div id="sCustomBox" hidden>
+              <p class="sub" style="margin:10px 0 0">Your own lettering and colors. Raised relief in the trim color; the club confirms it with you before it's made.</p>
+              <div class="cf"><label for="cTopA">Arched over the dial <span class="cnt" id="cc_topA"></span></label><input id="cTopA" data-lim="28" maxlength="38" spellcheck="false"></div>
+              <div class="cf"><label for="cDial">On the dial, under the XII <span class="cnt" id="cc_dial">optional</span></label><input id="cDial" data-lim="24" maxlength="34" spellcheck="false"></div>
+              <div class="cf"><label for="cBottom">Under the dial <span class="cnt" id="cc_bottom"></span></label><input id="cBottom" data-lim="18" maxlength="28" spellcheck="false"></div>
+              <div class="cfils" id="cFils"></div>
+              <div class="cf"><label for="cNote">Anything else <span class="cnt">optional</span></label><input id="cNote" maxlength="300"></div>
+            </div>
           </div>
           <div class="sqty"><label for="sQty" class="lab2">How many</label><input id="sQty" type="number" min="1" max="20" value="1" inputmode="numeric"></div>
         </section>
@@ -320,6 +334,7 @@ body.rmode .sheet{max-width:1240px}
   </footer>
 </div>
 <script src="/vendor/qrcode.js"></script>
+<script src="/palette.js"></script>
 <script>
 (function(){
 var slug=(location.pathname.split("/")[2]||"").toLowerCase().replace(/[^a-z0-9-]/g,"");
@@ -528,7 +543,8 @@ function drawShop(){
   $("sCustomRow").hidden=!sh.custom;
   if(sh.custom){ $("sCustomPrice").textContent=sh.custom.price?"+"+rMoney(sh.custom.price)+" per clock":"";
     $("sCustomDesc").textContent=sh.custom.desc||"Your own lettering or colors, based on availability.";
-    $("sCustom").addEventListener("change",function(){ $("sCustomBox").hidden=!$("sCustom").checked; sUpdate(); }); }
+    $("sCustom").addEventListener("change",function(){ var on=$("sCustom").checked; $("sCustomBox").hidden=!on; $("sDialRow").hidden=on||!sh.personalize; sUpdate(); });
+    customInit(d); }
   var after=[]; if(sh.deadline) after.push("Order by "+new Date(sh.deadline+"T12:00:00").toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})+".");
   if(sh.returnTo) after.push("Pick up at "+sh.returnTo+"."); if(sh.payment) after.push(sh.payment+"."); if(sh.note) after.push(sh.note);
   $("sAfter").textContent=after.join(" ");
@@ -552,8 +568,14 @@ $("sForm").addEventListener("submit",function(e){
   e.preventDefault(); $("sErr").textContent="";
   var ch=sChoice(), body={size:ch.size,mount:ch.desk?"desk":"post",dial:$("sDial").value,qty:$("sQty").value,name:$("sName").value,member:$("sMember").value,
     email:$("sEmail").value,phone:$("sPhone").value,note:$("sNote").value,website:$("sWeb").value,
-    custom:!!(SJ.shop.custom&&$("sCustom").checked),customReq:$("sCustomReq").value};
-  if(body.custom&&!body.customReq.trim()){ $("sErr").textContent="Tell the club what you'd like custom."; $("sCustomReq").focus(); return; }
+    custom:!!(SJ.shop.custom&&$("sCustom").checked)};
+  if(body.custom){
+    body.customSpec={club_name:$("cTopA").value,dial_text:$("cDial").value,lower_line:$("cBottom").value,note:$("cNote").value,filaments:{}};
+    ["housing","accents","dial","numerals"].forEach(function(k){ body.customSpec.filaments[k]=$("cF_"+k).value; });
+    if(!body.customSpec.club_name.trim()){ $("sErr").textContent="Fill in the lettering over the dial for your custom clock."; $("cTopA").focus(); return; }
+    var over=[].filter.call(document.querySelectorAll("#sCustomBox [data-lim]"),function(x){ return x.value.trim().length>+x.getAttribute("data-lim"); });
+    if(over.length){ $("sErr").textContent="Some lettering is too long to print cleanly. Shorten it to the count shown."; over[0].focus(); return; }
+  }
   if(!body.name.trim()){ $("sErr").textContent="Add your name."; $("sName").focus(); return; }
   if(!body.email.trim()&&!body.phone.trim()){ $("sErr").textContent="Add an email or phone number so the club can reach you."; $("sEmail").focus(); return; }
   $("sGo").disabled=true; $("sGo").textContent="Sending…";
@@ -566,7 +588,26 @@ $("sForm").addEventListener("submit",function(e){
       window.scrollTo(0,0);
     }).catch(function(){ $("sGo").disabled=false; $("sGo").textContent="Send my order"; $("sErr").textContent="Couldn't reach us. Check your connection and try again."; });
 });
-$("sAgain").addEventListener("click",function(e){ e.preventDefault(); $("sDone").hidden=true; $("sForm").hidden=false; $("sDial").value=""; $("sQty").value=1; $("sCustom").checked=false; $("sCustomReq").value=""; $("sCustomBox").hidden=true; sUpdate(); });
+$("sAgain").addEventListener("click",function(e){ e.preventDefault(); $("sDone").hidden=true; $("sForm").hidden=false; $("sDial").value=""; $("sQty").value=1; $("sCustom").checked=false; $("sCustomBox").hidden=true; $("sDialRow").hidden=!SJ.shop.personalize; sUpdate(); });
+/* custom: the order site's blanks (same limits) and filament menus, starting from the club's design */
+function customInit(d){
+  $("cTopA").value=d.club_name||""; $("cBottom").value=d.lower_line||""; $("cDial").value="";
+  [].forEach.call(document.querySelectorAll("#sCustomBox [data-lim]"),function(x){ x.addEventListener("input",function(){ cCount(x); }); cCount(x); });
+  var PAL=window.CC_PALETTE||[], STD=window.CC_STD||{}, f=d.filaments||{};
+  var ROLES=[["housing","Housing","body"],["accents","Trim and lettering","accent"],["dial","Dial","dial"],["numerals","Numerals and hands","numeral"]];
+  var fs=function(series,name){ var g=PAL.filter(function(x){return x[0]===series;})[0], c=g&&g[1].filter(function(y){return y[0]===name;})[0]; return c?series+" "+name+" "+c[1]:""; };
+  $("cFils").innerHTML=ROLES.map(function(r){
+    var std=(STD[r[2]]||[]).map(function(x){ return [fs(x[0],x[1]),x[2]]; }).filter(function(x){return x[0];});
+    var cur=f[r[0]]||(std[0]&&std[0][0])||"";
+    var opts='<optgroup label="Standard">'+std.map(function(x){ return '<option value="'+esc(x[0])+'"'+(x[0]===cur?" selected":"")+'>'+esc(x[1])+'</option>'; }).join("")+'</optgroup>'+
+      PAL.map(function(g){ return '<optgroup label="'+esc(g[0])+' (custom color, based on availability)">'+g[1].map(function(c){ var v=g[0]+" "+c[0]+" "+c[1];
+        return '<option value="'+esc(v)+'"'+(v===cur&&!std.some(function(x){return x[0]===v;})?" selected":"")+'>'+esc(c[0])+'</option>'; }).join("")+'</optgroup>'; }).join("");
+    if(cur&&!PAL.some(function(g){ return g[1].some(function(c){ return g[0]+" "+c[0]+" "+c[1]===cur; }); })) opts='<option value="'+esc(cur)+'" selected>'+esc(cur)+'</option>'+opts;
+    return '<div class="cf"><label for="cF_'+r[0]+'">'+r[1]+'</label><div class="cfl"><i id="cW_'+r[0]+'"></i><select id="cF_'+r[0]+'">'+opts+'</select></div></div>'; }).join("");
+  ROLES.forEach(function(r){ var sel=$("cF_"+r[0]), sw=function(){ var m=sel.value.match(/#[0-9a-f]{6}/i); $("cW_"+r[0]).style.background=m?m[0]:"transparent"; }; sel.addEventListener("change",sw); sw(); });
+}
+function cCount(x){ var k=x.id==="cTopA"?"topA":x.id==="cDial"?"dial":"bottom", n=x.value.trim().length, lim=+x.getAttribute("data-lim"), c=$("cc_"+k);
+  c.textContent=(k==="dial"&&!n)?"optional":n+" / "+lim; c.className="cnt"+(n>lim?" over":""); }
 load();
 })();
 </script>

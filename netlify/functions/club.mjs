@@ -86,17 +86,30 @@ export default async (req) => {
         if (!name) return json({ error: 'Add your name.' }, 400);
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) && phone.replace(/\D/g, '').length < 7) return json({ error: 'Add an email or phone number so the club can reach you.' }, 400);
         if (!sizes.includes(size)) return json({ error: 'Pick a clock.' }, 400);
-        const custom = !!(b.custom && r.custom && r.custom.on), customReq = custom ? str(b.customReq, 400).trim() : '';
-        if (custom && !customReq) return json({ error: 'Tell the club what you would like custom.' }, 400);
+        const custom = !!(b.custom && r.custom && r.custom.on);
+        // custom: the member's own lettering and colors, in the same blanks as the order site
+        const cs = custom ? (b.customSpec || {}) : {};
+        const FIL = /^PLA [A-Za-z+]+(?: [A-Za-z0-9+&'-]+)* #[0-9A-Fa-f]{6}$/;
+        const cfil = {};
+        for (const k of ['housing', 'accents', 'dial', 'numerals']) { const v = str((cs.filaments || {})[k], 80).trim(); if (FIL.test(v)) cfil[k] = v; }
+        const cl = { club_name: str(cs.club_name, 28).trim().toUpperCase(), dial_text: str(cs.dial_text, 24).trim(), lower_line: str(cs.lower_line, 18).trim().toUpperCase() };
+        if (custom && !cl.club_name) return json({ error: 'Fill in the lettering over the dial for your custom clock.' }, 400);
+        const nice = (v) => v.replace(/\s*#[0-9A-Fa-f]{6}$/, '').replace(/^PLA (Basic|Matte|Metal|Silk\+?) /, '');
+        const customReq = custom ? [`over the dial "${cl.club_name}"`, cl.dial_text && `on the dial "${cl.dial_text}"`, cl.lower_line && `under the dial "${cl.lower_line}"`,
+          Object.keys(cfil).length && 'colors ' + Object.entries(cfil).map(([k, v]) => `${k} ${nice(v)}`).join(', '), str(cs.note, 300).trim()].filter(Boolean).join('; ') : '';
         const each = (desk ? (r.desk && r.desk[size]) || r.prices[size] : r.prices[size]) + (custom ? r.custom.price || 0 : 0);
         const id = memberOrderId(req);
         const now = new Date().toISOString();
         const member = { name, email, phone, number: str(b.member, 40).trim(), note: str(b.note, 500).trim(), ...(custom ? { custom: customReq } : {}) };
-        const order = { size, ...(desk ? { mount: 'desk' } : {}), club_name: d.club_name || '', dial_text: dial, lower_line: d.lower_line || '',
-          crest: '', ams: d.ams || [], printer: 'p1s', filaments: d.filaments || {},
+        const fil = { ...(d.filaments || {}), ...cfil };
+        const hexOf = (v) => (/#[0-9A-Fa-f]{6}/.exec(v || '') || [''])[0].toUpperCase();
+        const order = { size, ...(desk ? { mount: 'desk' } : {}),
+          club_name: custom ? cl.club_name : d.club_name || '', dial_text: custom ? cl.dial_text : dial, lower_line: custom ? cl.lower_line : d.lower_line || '',
+          crest: '', ams: custom && Object.keys(cfil).length ? ['housing', 'accents', 'dial', 'numerals'].map((k) => hexOf(fil[k])) : d.ams || [], printer: 'p1s', filaments: fil,
+          ...(custom ? { custom: true } : {}),
           customer: { club: club.name, contact: club.contact || '', email: club.email || '', phone: club.phone || '', quantity: String(qty) },
           member, retail: { each, total: Math.round(each * qty * 100) / 100 }, source: 'member', club_portal: slug, design_id: d.id,
-          ...(d.fromOrder ? { reorder_of: d.fromOrder } : {}), received: now };
+          ...(d.fromOrder && !custom ? { reorder_of: d.fromOrder } : {}), received: now };
         // the club's crest files come along from the design's order
         if (d.fromOrder) {
           const lst = await gh(`contents/requests/${d.fromOrder}?ref=${BRANCH}`);
