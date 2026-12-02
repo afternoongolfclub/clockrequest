@@ -63,7 +63,8 @@ export default async (req) => {
       if (parts.length === 2 && req.method === 'GET') {
         return json({ club: { name: club.name }, ooo: activeOoo(s),
           shop: { title: r.title || '', intro: r.intro || '', deadline: r.deadline || '', returnTo: r.returnTo || '', payment: r.payment || '', note: r.note || '',
-            taxNote: r.taxNote || '', personalize: r.personalize !== false, sizes, prices: r.prices, desk: deskOn ? r.desk || {} : {}, showDesk: deskOn },
+            taxNote: r.taxNote || '', personalize: r.personalize !== false, sizes, prices: r.prices, desk: deskOn ? r.desk || {} : {}, showDesk: deskOn,
+            custom: r.custom && r.custom.on ? { price: r.custom.price || 0, desc: r.custom.desc || '' } : null },
           design: { club_name: d.club_name || '', lower_line: d.lower_line || '', filaments: d.filaments || {}, hasCrest: !!(d.crest || d.crestOriginal), oneColor: !!d.crest } });
       }
       if (parts[2] === 'crest' && parts.length === 3 && req.method === 'GET') {
@@ -85,10 +86,12 @@ export default async (req) => {
         if (!name) return json({ error: 'Add your name.' }, 400);
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) && phone.replace(/\D/g, '').length < 7) return json({ error: 'Add an email or phone number so the club can reach you.' }, 400);
         if (!sizes.includes(size)) return json({ error: 'Pick a clock.' }, 400);
-        const each = desk ? (r.desk && r.desk[size]) || r.prices[size] : r.prices[size];
+        const custom = !!(b.custom && r.custom && r.custom.on), customReq = custom ? str(b.customReq, 400).trim() : '';
+        if (custom && !customReq) return json({ error: 'Tell the club what you would like custom.' }, 400);
+        const each = (desk ? (r.desk && r.desk[size]) || r.prices[size] : r.prices[size]) + (custom ? r.custom.price || 0 : 0);
         const id = memberOrderId(req);
         const now = new Date().toISOString();
-        const member = { name, email, phone, number: str(b.member, 40).trim(), note: str(b.note, 500).trim() };
+        const member = { name, email, phone, number: str(b.member, 40).trim(), note: str(b.note, 500).trim(), ...(custom ? { custom: customReq } : {}) };
         const order = { size, ...(desk ? { mount: 'desk' } : {}), club_name: d.club_name || '', dial_text: dial, lower_line: d.lower_line || '',
           crest: '', ams: d.ams || [], printer: 'p1s', filaments: d.filaments || {},
           customer: { club: club.name, contact: club.contact || '', email: club.email || '', phone: club.phone || '', quantity: String(qty) },
@@ -109,7 +112,7 @@ export default async (req) => {
           return { next: n + 1, note: 'Next Club Clocks order number. Order numbers live in requests/<id>/admin.json.' }; }, `Order number for ${id}`);
         const who = [name, member.number && `member ${member.number}`, email, phone].filter(Boolean).join(' · ');
         await updateJSON(`requests/${id}/admin.json`, () => ({ number, status: 'new', price: 0, ship: 0, promised: '', payments: [],
-          notes: `Member order through ${club.name}'s page: ${who}. Pays the club ${'$'}${order.retail.total} retail.${member.note ? ' Note: ' + member.note : ''}`,
+          notes: `Member order through ${club.name}'s page: ${who}. Pays the club ${'$'}${order.retail.total} retail.${custom ? ' CUSTOM REQUEST: ' + customReq + ' (confirm with the club before building).' : ''}${member.note ? ' Note: ' + member.note : ''}`,
           history: [{ at: now, status: 'new' }], updatedAt: now, ...(club.rep ? { rep: club.rep } : {}) }), `Order ${number}: ${id}`);
         await updateJSON(`clubs/${slug}.json`, (c) => ({ ...c, orders: [...(c.orders || []), id].slice(-500) }), `Club ${slug}: member order ${id}`);
         return json({ ok: true, number });
@@ -127,7 +130,7 @@ export default async (req) => {
         const q = ((a && a.quotes) || []).filter((d) => d.status === 'sent' || d.status === 'accepted').pop();
         const inv = ((a && a.invoices) || []).filter((d) => d.status === 'sent').pop();
         orders.push({ number: (a && a.number) || '', received: String(o.received || '').slice(0, 10), size: o.size, mount: o.mount === 'desk' ? 'desk' : 'post', qty: (o.customer || {}).quantity || '1',
-          lettering: o.club_name || '', member: (o.member && o.member.name) || '', dial: o.dial_text || '', status: (a && a.status) || 'new',
+          lettering: o.club_name || '', member: (o.member && o.member.name) || '', custom: (o.member && o.member.custom) || '', dial: o.dial_text || '', status: (a && a.status) || 'new',
           quote: q ? { no: q.no, url: `/q/${q.token}`, status: q.status } : null, invoice: inv ? { no: inv.no, url: `/i/${inv.token}` } : null });
       }
       const s = await getSettings();
@@ -152,7 +155,10 @@ export default async (req) => {
         showDesk: b.showDesk !== false, design: designs.has(b.design) ? b.design : '',
         title: str(b.title, 80).trim(), intro: str(b.intro, 500).trim(), deadline: /^\d{4}-\d{2}-\d{2}$/.test(b.deadline || '') ? b.deadline : '',
         returnTo: str(b.returnTo, 200).trim(), payment: str(b.payment, 300).trim(), note: str(b.note, 500).trim(),
-        personalize: b.personalize !== false, taxNote: str(b.taxNote, 120).trim(), online: b.online !== false, updatedAt: new Date().toISOString(),
+        personalize: b.personalize !== false, taxNote: str(b.taxNote, 120).trim(), online: b.online !== false,
+        custom: { on: !!(b.custom && b.custom.on), price: Math.max(0, Math.min(10000, Math.round(num(b.custom && b.custom.price) * 100) / 100)),
+          desc: str(b.custom && b.custom.desc, 200).trim() },
+        updatedAt: new Date().toISOString(),
       };
       await updateJSON(`clubs/${slug}.json`, (c) => ({ ...c, retail }), `Club ${slug}: retail order form`);
       return json({ ok: true, retail });

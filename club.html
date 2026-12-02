@@ -125,6 +125,10 @@ td a{color:var(--green);font-weight:600}
 .sqty{max-width:120px}
 .sgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 @media (max-width:560px){.sgrid{grid-template-columns:1fr}}
+.scustom{margin:14px 0 0;border:1px solid var(--rule);border-radius:12px;padding:12px 14px;background:#FBFAF6}
+.sck{display:flex;gap:10px;align-items:flex-start;cursor:pointer}.sck input{margin-top:4px}
+.sck small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+#shop textarea{width:100%;font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--rule);border-radius:9px;background:#fff;resize:vertical}
 .stotal{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:24px;padding-top:16px;border-top:1px solid var(--rule)}
 .stotal span{font:700 20px var(--ui);color:var(--green)}
 /* ---------- retail order form (/club/<slug>/retail) ---------- */
@@ -232,6 +236,9 @@ body.rmode .sheet{max-width:1240px}
           <label class="chk" id="rDeskRow"><input type="checkbox" id="rShowDesk"> Offer the desk stand too</label>
           <label class="chk"><input type="checkbox" id="rPers"> Members can add a line on the dial</label>
           <label class="chk"><input type="checkbox" id="rOnline"> Members can order online (QR code on the sheet)</label>
+          <label class="chk"><input type="checkbox" id="rCustom"> Offer a custom option on the order page</label>
+          <div id="rCustomBox" hidden><div class="prow" style="grid-template-columns:1fr 100px"><span>Custom adds, per clock</span><input type="number" min="0" step="1" id="rCustomPrice" aria-label="Custom price"></div>
+            <label for="rCustomDesc">What custom means for your members</label><input type="text" id="rCustomDesc" maxlength="200" placeholder="Your own lettering or colors, based on availability"></div>
           <p class="note" style="font-size:12px;color:var(--muted);margin:4px 0 0" id="rShopLink"></p>
           <label for="rDeadline">Order by (optional)</label><input type="date" id="rDeadline">
           <label for="rReturn">Pick up at</label><input type="text" id="rReturn" maxlength="200" placeholder="The pro shop">
@@ -256,6 +263,11 @@ body.rmode .sheet{max-width:1240px}
             <label><input type="radio" name="mount" value="desk"> <span>Desk</span></label></div>
           <div id="sDialRow" hidden><label for="sDial" class="lab2">Your line on the dial, under the XII (optional, up to 24 characters)</label>
             <input id="sDial" maxlength="24" placeholder="e.g. J. SMITH or 2026 CLUB CHAMPION"></div>
+          <div id="sCustomRow" class="scustom" hidden>
+            <label class="sck"><input type="checkbox" id="sCustom"> <span><b>Make it custom</b> <span id="sCustomPrice"></span><small id="sCustomDesc"></small></span></label>
+            <div id="sCustomBox" hidden><label for="sCustomReq" class="lab2">What would you like? (the club confirms it with you before it's made)</label>
+              <textarea id="sCustomReq" maxlength="400" rows="3" placeholder="e.g. my name arched over the dial instead of the club name, Mistletoe Green housing with gold trim"></textarea></div>
+          </div>
           <div class="sqty"><label for="sQty" class="lab2">How many</label><input id="sQty" type="number" min="1" max="20" value="1" inputmode="numeric"></div>
         </section>
         <section><h2>Your details</h2>
@@ -380,7 +392,7 @@ function render(j){
   else $("orders").innerHTML='<table><thead><tr><th>Order</th><th class="hide-s">Date</th><th>Clock</th><th>Qty</th><th>Status</th><th></th></tr></thead><tbody>'+
     j.orders.map(function(o){var docs=[];if(o.quote)docs.push('<a href="'+esc(o.quote.url)+'">Quote '+esc(o.quote.no)+'</a>');if(o.invoice)docs.push('<a href="'+esc(o.invoice.url)+'">Invoice '+esc(o.invoice.no)+'</a>');
       var st=o.status||"new";
-      return '<tr><td>'+esc(o.number||"–")+'</td><td class="hide-s">'+esc(o.received)+'</td><td>'+esc(sizeName(o.size,o.mount))+'<div class="sub" style="margin:0">'+esc(o.member?"For "+o.member+(o.dial?" · “"+o.dial+"”":""):o.lettering)+'</div></td><td>'+esc(o.qty)+
+      return '<tr><td>'+esc(o.number||"–")+'</td><td class="hide-s">'+esc(o.received)+'</td><td>'+esc(sizeName(o.size,o.mount))+'<div class="sub" style="margin:0">'+esc(o.member?"For "+o.member+(o.dial?" · “"+o.dial+"”":"")+(o.custom?" · custom: "+o.custom:""):o.lettering)+'</div></td><td>'+esc(o.qty)+
         '</td><td><span class="st '+(st==="new"?"new":/done|delivered|shipped/.test(st)?"done":"")+'">'+esc(STATUS[st]||st)+'</span></td><td>'+docs.join("<br>")+'</td></tr>';}).join("")+'</tbody></table>';
   var b=j.business||{}; $("contact").innerHTML="Questions? "+[b.email?'<a href="mailto:'+esc(b.email)+'">'+esc(b.email)+'</a>':"",b.phone?'<a href="tel:'+esc(b.phone)+'">'+esc(b.phone)+'</a>':""].filter(Boolean).join(" · ")||"Club Clocks by Afternoon Golf Club";
 }
@@ -402,10 +414,12 @@ function retailInit(j){
   RS={ prices:{}, desk:{}, sizes:(r.sizes&&r.sizes.length?r.sizes:sizes).filter(function(k){return j.prices[k];}),
     showDesk:j.desk!==false&&r.showDesk!==false, design:r.design||((j.designs||[]).slice(-1)[0]||{}).id||"",
     title:r.title||"", intro:r.intro||"", deadline:r.deadline||"", returnTo:r.returnTo||"", payment:r.payment||"",
-    note:r.note||"", personalize:r.personalize!==false, taxNote:r.taxNote||"", online:r.online!==false };
+    note:r.note||"", personalize:r.personalize!==false, taxNote:r.taxNote||"", online:r.online!==false,
+    custom:{on:!!(r.custom&&r.custom.on), price:(r.custom&&r.custom.price)||25, desc:(r.custom&&r.custom.desc)||""} };
   sizes.forEach(function(k){ RS.prices[k]=(r.prices&&r.prices[k])||j.prices[k].rt; if(k!=="wall") RS.desk[k]=(r.desk&&r.desk[k])||RS.prices[k]; });
   $("rTitle").value=RS.title; $("rIntro").value=RS.intro; $("rDeadline").value=RS.deadline; $("rReturn").value=RS.returnTo;
   $("rPay").value=RS.payment; $("rNote").value=RS.note; $("rTax").value=RS.taxNote; $("rShowDesk").checked=RS.showDesk; $("rPers").checked=RS.personalize; $("rOnline").checked=RS.online;
+  $("rCustom").checked=RS.custom.on; $("rCustomPrice").value=RS.custom.price; $("rCustomDesc").value=RS.custom.desc; $("rCustomBox").hidden=!RS.custom.on;
   $("rDeskRow").hidden=j.desk===false; $("rDeskH").hidden=j.desk===false;
   $("rDesign").innerHTML='<option value="">No crest</option>'+(j.designs||[]).slice().reverse().map(function(d){ return '<option value="'+esc(d.id)+'">'+esc(d.name)+'</option>'; }).join("");
   $("rDesign").value=RS.design;
@@ -425,6 +439,7 @@ function rRead(e){
   RS.title=$("rTitle").value; RS.intro=$("rIntro").value; RS.design=$("rDesign").value; RS.deadline=$("rDeadline").value;
   RS.returnTo=$("rReturn").value; RS.payment=$("rPay").value; RS.note=$("rNote").value; RS.taxNote=$("rTax").value;
   RS.showDesk=$("rShowDesk").checked; RS.personalize=$("rPers").checked; RS.online=$("rOnline").checked;
+  RS.custom={on:$("rCustom").checked, price:+$("rCustomPrice").value||0, desc:$("rCustomDesc").value}; $("rCustomBox").hidden=!RS.custom.on;
   RS.sizes=[].map.call(document.querySelectorAll("#rPrices [data-sz]:checked"),function(x){ return x.getAttribute("data-sz"); });
   [].forEach.call(document.querySelectorAll("#rPrices [data-p]"),function(x){ var k=x.getAttribute("data-p"), was=RS.prices[k], v=+x.value||0;
     RS.prices[k]=v; var dI=document.querySelector('#rPrices [data-d="'+k+'"]');
@@ -510,6 +525,10 @@ function drawShop(){
     return '<label class="sp"><input type="radio" name="size" value="'+k+'"'+(i===0?" checked":"")+'><span class="box"><span class="pic"><img alt="" data-k="'+k+'" style="height:'+PIC_H[k]+'px"></span>'+
       '<b>'+NAMES[k]+'</b><span class="sz" data-sz="'+k+'"></span><span class="pr" data-pr="'+k+'"></span></span></label>'; }).join("");
   $("sStandRow").hidden=!sh.showDesk; $("sDialRow").hidden=!sh.personalize;
+  $("sCustomRow").hidden=!sh.custom;
+  if(sh.custom){ $("sCustomPrice").textContent=sh.custom.price?"+"+rMoney(sh.custom.price)+" per clock":"";
+    $("sCustomDesc").textContent=sh.custom.desc||"Your own lettering or colors, based on availability.";
+    $("sCustom").addEventListener("change",function(){ $("sCustomBox").hidden=!$("sCustom").checked; sUpdate(); }); }
   var after=[]; if(sh.deadline) after.push("Order by "+new Date(sh.deadline+"T12:00:00").toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})+".");
   if(sh.returnTo) after.push("Pick up at "+sh.returnTo+"."); if(sh.payment) after.push(sh.payment+"."); if(sh.note) after.push(sh.note);
   $("sAfter").textContent=after.join(" ");
@@ -526,13 +545,15 @@ function sUpdate(){
     lb.querySelector("[data-sz]").textContent=k==="wall"?"229 mm (9 in) tall, hangs on the wall":(dk?"Desk, "+DESK_MM[k]+" mm ("+(DESK_MM[k]/25.4).toFixed(1)+" in) tall":k+" mm ("+(k/25.4).toFixed(1)+" in) tall");
     lb.querySelector("[data-pr]").textContent=rMoney(dk?(sh.desk[k]||sh.prices[k]):sh.prices[k]);
   });
-  var each=ch.desk?(sh.desk[ch.size]||sh.prices[ch.size]):sh.prices[ch.size];
+  var each=(ch.desk?(sh.desk[ch.size]||sh.prices[ch.size]):sh.prices[ch.size])+(sh.custom&&$("sCustom").checked?sh.custom.price:0);
   $("sTotal").textContent=(q>1?q+" × "+rMoney(each)+" = ":"Total ")+rMoney(Math.round(each*q*100)/100);
 }
 $("sForm").addEventListener("submit",function(e){
   e.preventDefault(); $("sErr").textContent="";
   var ch=sChoice(), body={size:ch.size,mount:ch.desk?"desk":"post",dial:$("sDial").value,qty:$("sQty").value,name:$("sName").value,member:$("sMember").value,
-    email:$("sEmail").value,phone:$("sPhone").value,note:$("sNote").value,website:$("sWeb").value};
+    email:$("sEmail").value,phone:$("sPhone").value,note:$("sNote").value,website:$("sWeb").value,
+    custom:!!(SJ.shop.custom&&$("sCustom").checked),customReq:$("sCustomReq").value};
+  if(body.custom&&!body.customReq.trim()){ $("sErr").textContent="Tell the club what you'd like custom."; $("sCustomReq").focus(); return; }
   if(!body.name.trim()){ $("sErr").textContent="Add your name."; $("sName").focus(); return; }
   if(!body.email.trim()&&!body.phone.trim()){ $("sErr").textContent="Add an email or phone number so the club can reach you."; $("sEmail").focus(); return; }
   $("sGo").disabled=true; $("sGo").textContent="Sending…";
@@ -545,7 +566,7 @@ $("sForm").addEventListener("submit",function(e){
       window.scrollTo(0,0);
     }).catch(function(){ $("sGo").disabled=false; $("sGo").textContent="Send my order"; $("sErr").textContent="Couldn't reach us. Check your connection and try again."; });
 });
-$("sAgain").addEventListener("click",function(e){ e.preventDefault(); $("sDone").hidden=true; $("sForm").hidden=false; $("sDial").value=""; $("sQty").value=1; sUpdate(); });
+$("sAgain").addEventListener("click",function(e){ e.preventDefault(); $("sDone").hidden=true; $("sForm").hidden=false; $("sDial").value=""; $("sQty").value=1; $("sCustom").checked=false; $("sCustomReq").value=""; $("sCustomBox").hidden=true; sUpdate(); });
 load();
 })();
 </script>
