@@ -100,6 +100,62 @@ td a{color:var(--green);font-weight:600}
 .foot{padding:14px 34px 24px;font-size:12.5px;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .foot a{color:var(--muted)}
 [hidden]{display:none!important}
+/* ---------- retail order form (/club/<slug>/retail) ---------- */
+body.rmode .sheet{max-width:1240px}
+.rgrid{display:grid;grid-template-columns:330px minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:980px){.rgrid{grid-template-columns:1fr}}
+.red label{display:block;font-size:12px;font-weight:600;color:var(--ink-2);margin:12px 0 4px}
+.red input[type=text],.red input[type=number],.red input[type=date],.red textarea,.red select{width:100%;font:inherit;font-size:14.5px;padding:8px 10px;border:1px solid var(--rule);border-radius:8px;background:#FBFAF6;color:var(--ink)}
+.red textarea{min-height:60px;resize:vertical}
+.red .chk{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:500;margin:8px 0 0}
+.red .chk input{width:auto}
+.prow{display:grid;grid-template-columns:20px 1fr 86px 86px;gap:6px;align-items:center;margin-top:6px;font-size:13.5px}
+.prow input[type=number]{padding:6px 8px}
+.prow .h{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.rbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 0}
+.rmsg{font-size:13px;color:var(--muted)}
+.paper{background:#fff;border:1px solid var(--rule);box-shadow:0 8px 30px rgba(20,30,25,.08);border-radius:4px;overflow:hidden}
+#rs{width:8.5in;min-height:11in;padding:.5in .55in;margin:0 auto;color:#1C2620;font:12.5px/1.45 var(--ui);transform-origin:top left}
+.rpw{overflow:auto}
+#rs .rh{display:flex;gap:16px;align-items:center;border-bottom:3px solid var(--green);padding-bottom:12px}
+#rs .rcrest{width:74px;height:74px;flex:none;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center;border:4px solid var(--brass)}
+#rs .rcrest i{width:72%;height:72%;background:var(--brass);-webkit-mask:var(--u) center/contain no-repeat;mask:var(--u) center/contain no-repeat}
+#rs .rcrest img{width:72%;height:72%;object-fit:contain;background:#fff;border-radius:50%}
+#rs .rclub{font:700 13px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--brass-ink)}
+#rs h1{font:600 27px/1.15 var(--display);color:var(--green);margin:2px 0 0}
+#rs .rintro{margin:12px 0 0;color:#3E4A43;font-size:13px}
+#rs .rprods{display:flex;gap:10px;margin:16px 0 0;justify-content:space-between}
+#rs .rp{flex:1;border:1px solid #DCD8CB;border-radius:10px;padding:10px 8px;text-align:center;display:flex;flex-direction:column;align-items:center}
+#rs .rp .pic{height:150px;display:flex;align-items:flex-end;justify-content:center;gap:6px;margin-bottom:8px}
+#rs .rp img{display:block;width:auto}
+#rs .rp b{font:600 14px var(--display);display:block}
+#rs .rp .sz{font-size:11px;color:#66716A}
+#rs .rp .pr{font:700 21px var(--ui);color:var(--green);margin-top:5px}
+#rs .rp .dk{font-size:11px;color:#3E4A43;margin-top:4px;border-top:1px solid #ECE9DF;padding-top:4px;width:100%}
+#rs .rp .dk strong{font:700 13px var(--ui);color:var(--green)}
+#rs .rinc{margin:12px 0 0;font-size:12px;color:#3E4A43;background:#F6F1E2;border-radius:8px;padding:8px 12px}
+#rs h2{font:600 15px var(--display);color:var(--green);margin:16px 0 6px;border:0}
+#rs .rf{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}
+#rs .rf div{border-bottom:1px solid #9AA39E;height:26px;font-size:10.5px;color:#66716A;display:flex;align-items:flex-start}
+#rs table{width:100%;border-collapse:collapse;font-size:11.5px}
+#rs th{text-align:left;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#66716A;border-bottom:1.5px solid #1C2620;padding:4px 6px}
+#rs td{border-bottom:1px solid #C9CEC9;height:28px;padding:3px 6px;vertical-align:middle;color:#66716A;font-size:11px}
+#rs td.box{white-space:nowrap}
+#rs .tot{display:flex;justify-content:flex-end;gap:10px;margin-top:8px;font-weight:700;font-size:13px}
+#rs .tot span{display:inline-block;width:120px;border-bottom:1.5px solid #1C2620}
+#rs .rret{margin:14px 0 0;padding:10px 12px;border:1.5px solid var(--green);border-radius:8px;font-size:12.5px}
+#rs .rfoot{margin-top:14px;font-size:10px;color:#8A938D;display:flex;justify-content:space-between}
+@media print{
+  @page{size:letter;margin:0}
+  html,body{background:#fff!important}
+  body.rmode .top,body.rmode .foot,#retail>:not(.rgrid),.red{display:none!important}
+  body.rmode .sheet{margin:0;max-width:none;box-shadow:none;border-radius:0}
+  body.rmode main.body{padding:0}
+  .rgrid{display:block}
+  .rpw{overflow:visible;height:auto!important}
+  .paper{border:0;box-shadow:none;border-radius:0}
+  #rs{margin:0;min-height:0;height:11in;overflow:hidden}
+}
 </style>
 </head>
 <body>
@@ -123,6 +179,33 @@ td a{color:var(--green);font-weight:600}
 
     <div id="notfound" hidden class="gate"><h1>No club page here</h1><p>Check the link we sent you, or <a href="/">start an order</a>.</p></div>
 
+
+    <!-- the club's own retail order form for its members: they set the prices, then save it as a PDF -->
+    <div id="retail" hidden>
+      <p class="sub" style="margin-bottom:6px"><a href="#" id="rBack" style="color:var(--green);font-weight:600">← Back to your club page</a></p>
+      <h2>Retail order form</h2>
+      <p class="sub">A one-page form your members fill in to order a clock from you, with your prices. Set it up here, then save it as a PDF to print, post or email. Changes save on their own.</p>
+      <div class="rgrid">
+        <div class="red" id="red">
+          <label for="rTitle">Title</label><input type="text" id="rTitle" maxlength="80" placeholder="Order your club clock">
+          <label for="rIntro">A few words for your members</label><textarea id="rIntro" maxlength="500"></textarea>
+          <label for="rDesign">Crest shown</label><select id="rDesign"></select>
+          <label>Clocks and your prices</label>
+          <div class="prow"><span></span><span class="h">Clock</span><span class="h">Post</span><span class="h" id="rDeskH">Desk</span></div>
+          <div id="rPrices"></div>
+          <p class="note" id="rSug" style="font-size:12px;color:var(--muted);margin:6px 0 0"></p>
+          <label class="chk" id="rDeskRow"><input type="checkbox" id="rShowDesk"> Offer the desk stand too</label>
+          <label class="chk"><input type="checkbox" id="rPers"> Members can add a line on the dial</label>
+          <label for="rDeadline">Order by (optional)</label><input type="date" id="rDeadline">
+          <label for="rReturn">Return the form to</label><input type="text" id="rReturn" maxlength="200" placeholder="The pro shop">
+          <label for="rPay">Payment</label><input type="text" id="rPay" maxlength="300" placeholder="Pay at the pro shop or charge to your member account">
+          <label for="rTax">Tax note (optional)</label><input type="text" id="rTax" maxlength="120" placeholder="Prices include sales tax">
+          <label for="rNote">Other notes (optional)</label><textarea id="rNote" maxlength="500" placeholder="Clocks are made to order; allow about 3 weeks."></textarea>
+          <div class="rbar"><button class="btn" type="button" id="rPrint">Save as PDF</button><span class="rmsg" id="rMsg"></span></div>
+        </div>
+        <div class="rpw"><div class="paper"><div id="rs"></div></div></div>
+      </div>
+    </div>
     <div id="app" hidden>
       <div class="ooo" id="ooo" hidden></div>
       <p class="lede" id="welcome"></p>
@@ -138,6 +221,12 @@ td a{color:var(--green);font-weight:600}
         <p class="sub">Wholesale, per clock. Suggested retail shown below each.</p>
         <div class="lineup" id="lineup"></div>
         <div class="fees" id="fees"></div>
+      </section>
+
+      <section>
+        <h2>Sell to your members</h2>
+        <p class="sub">Make a one-page order form with your own retail prices and your crest, then print it, post it in the pro shop or email it as a PDF.</p>
+        <a class="btn brass" id="retailLink" href="#">Make your retail order form</a>
       </section>
 
       <section>
@@ -166,13 +255,15 @@ var colorName=function(f){return String(f||"").replace(/#[0-9a-f]{6}/i,"").repla
 var STATUS={new:"Received",quoted:"Quote sent",approved:"Approved",printing:"Printing",ready:"Ready",shipped:"Shipped",delivered:"Delivered",done:"Done",cancelled:"Cancelled"};
 if(!slug){show("notfound");return;}
 
-function show(which){["loading","gate","notfound","app"].forEach(function(id){$(id).hidden=id!==which;});}
+var MODE=(location.pathname.split("/")[3]||"").toLowerCase();   /* "retail": the club's retail order form */
+function show(which){["loading","gate","notfound","app","retail"].forEach(function(id){$(id).hidden=id!==which;}); document.body.classList.toggle("rmode",which==="retail");}
 function load(){
   api("me").then(function(j){
     if(j._status===404){show("notfound");return;}
     if(j._status===401){ if(j.name){$("clubName").textContent=j.name;$("gateTitle").textContent=j.name;document.title=j.name+" · Club Clocks";} show("gate"); $("code").focus(); return;}
     if(j.error){$("loading").textContent=j.error;return;}
-    render(j); show("app"); $("signout").hidden=false;
+    render(j); $("signout").hidden=false;
+    if(MODE==="retail"){ retailInit(j); show("retail"); } else show("app");
   }).catch(function(){$("loading").textContent="Couldn't load your page. Check your connection and refresh.";});
 }
 $("gate").addEventListener("submit",function(e){
@@ -190,6 +281,7 @@ function render(j){
   $("welcome").textContent=c.welcome||("Welcome back"+(c.contact?", "+c.contact.split(" ")[0]:"")+". Order clocks for "+c.name+" here, with your crest and colors already set up.");
   if(j.ooo){$("ooo").hidden=false;$("ooo").innerHTML="<b>Heads up:</b> "+esc(j.ooo.message||"We're out of the shop for a bit, so new orders may take a little longer.");}
   var order="/?club="+encodeURIComponent(slug);
+  $("retailLink").href="/club/"+slug+"/retail";
   // saved designs
   var h=(j.designs||[]).slice().reverse().map(function(d){
     var f=d.filaments||{}, hou=hexOf(f.housing)||"#1E4A3A", acc=hexOf(f.accents)||"#C2A458";
@@ -222,6 +314,92 @@ function render(j){
       return '<tr><td>'+esc(o.number||"–")+'</td><td class="hide-s">'+esc(o.received)+'</td><td>'+esc(sizeName(o.size,o.mount))+'<div class="sub" style="margin:0">'+esc(o.lettering)+'</div></td><td>'+esc(o.qty)+
         '</td><td><span class="st '+(st==="new"?"new":/done|delivered|shipped/.test(st)?"done":"")+'">'+esc(STATUS[st]||st)+'</span></td><td>'+docs.join("<br>")+'</td></tr>';}).join("")+'</tbody></table>';
   var b=j.business||{}; $("contact").innerHTML="Questions? "+[b.email?'<a href="mailto:'+esc(b.email)+'">'+esc(b.email)+'</a>':"",b.phone?'<a href="tel:'+esc(b.phone)+'">'+esc(b.phone)+'</a>':""].filter(Boolean).join(" · ")||"Club Clocks by Afternoon Golf Club";
+}
+
+/* ---------- retail order form: the club's own prices, for its members; saved to the club, printed to PDF ---------- */
+var RJ=null, RT=null, RS=null;
+var DESK_MM={"516":413,"440":356,"363":299}, NAMES={"516":"Post clock","440":"Post clock","363":"Post clock","wall":"Wall clock"};
+var PIC_H={"516":146,"440":125,"363":103,"wall":62};
+function rMoney(n){ n=+n||0; return "$"+(n%1?n.toFixed(2):n.toLocaleString("en-US")); }
+function retailInit(j){
+  RJ=j; var c=j.club, r=j.retail||{}, sizes=Object.keys(j.prices);
+  RS={ prices:{}, desk:{}, sizes:(r.sizes&&r.sizes.length?r.sizes:sizes).filter(function(k){return j.prices[k];}),
+    showDesk:j.desk!==false&&r.showDesk!==false, design:r.design||((j.designs||[]).slice(-1)[0]||{}).id||"",
+    title:r.title||"", intro:r.intro||"", deadline:r.deadline||"", returnTo:r.returnTo||"", payment:r.payment||"",
+    note:r.note||"", personalize:r.personalize!==false, taxNote:r.taxNote||"" };
+  sizes.forEach(function(k){ RS.prices[k]=(r.prices&&r.prices[k])||j.prices[k].rt; if(k!=="wall") RS.desk[k]=(r.desk&&r.desk[k])||RS.prices[k]; });
+  $("rTitle").value=RS.title; $("rIntro").value=RS.intro; $("rDeadline").value=RS.deadline; $("rReturn").value=RS.returnTo;
+  $("rPay").value=RS.payment; $("rNote").value=RS.note; $("rTax").value=RS.taxNote; $("rShowDesk").checked=RS.showDesk; $("rPers").checked=RS.personalize;
+  $("rDeskRow").hidden=j.desk===false; $("rDeskH").hidden=j.desk===false;
+  $("rDesign").innerHTML='<option value="">No crest</option>'+(j.designs||[]).slice().reverse().map(function(d){ return '<option value="'+esc(d.id)+'">'+esc(d.name)+'</option>'; }).join("");
+  $("rDesign").value=RS.design;
+  $("rPrices").innerHTML=sizes.map(function(k){ return '<div class="prow"><input type="checkbox" data-sz="'+k+'"'+(RS.sizes.indexOf(k)>=0?" checked":"")+' aria-label="Show '+esc(k)+'">'+
+    '<span>'+(k==="wall"?"Wall clock":k+" mm")+'</span><input type="number" min="0" step="1" data-p="'+k+'" value="'+RS.prices[k]+'" aria-label="Price">'+
+    (k==="wall"||j.desk===false?'<span></span>':'<input type="number" min="0" step="1" data-d="'+k+'" value="'+RS.desk[k]+'" aria-label="Desk price">')+'</div>'; }).join("");
+  $("rSug").textContent="Suggested retail: "+sizes.map(function(k){ return (k==="wall"?"wall":k)+" "+rMoney(j.prices[k].rt); }).join(" · ")+". Only you set these; members never see your cost.";
+  var ed=$("red");
+  ed.addEventListener("input",rRead); ed.addEventListener("change",rRead);
+  $("rPrint").addEventListener("click",function(){ rFlush(); rFit(true); setTimeout(function(){ window.print(); },60); });
+  window.addEventListener("afterprint",function(){ rFit(false); });
+  $("rBack").addEventListener("click",function(e){ e.preventDefault(); location.href="/club/"+slug; });
+  window.addEventListener("resize",function(){ rFit(false); });
+  rDraw();
+}
+function rRead(e){
+  RS.title=$("rTitle").value; RS.intro=$("rIntro").value; RS.design=$("rDesign").value; RS.deadline=$("rDeadline").value;
+  RS.returnTo=$("rReturn").value; RS.payment=$("rPay").value; RS.note=$("rNote").value; RS.taxNote=$("rTax").value;
+  RS.showDesk=$("rShowDesk").checked; RS.personalize=$("rPers").checked;
+  RS.sizes=[].map.call(document.querySelectorAll("#rPrices [data-sz]:checked"),function(x){ return x.getAttribute("data-sz"); });
+  [].forEach.call(document.querySelectorAll("#rPrices [data-p]"),function(x){ var k=x.getAttribute("data-p"), was=RS.prices[k], v=+x.value||0;
+    RS.prices[k]=v; var dI=document.querySelector('#rPrices [data-d="'+k+'"]');
+    if(dI&&e&&e.target===x&&(+dI.value||0)===was){ dI.value=v; }   /* the desk price follows the post price until you change it */ });
+  [].forEach.call(document.querySelectorAll("#rPrices [data-d]"),function(x){ RS.desk[x.getAttribute("data-d")]=+x.value||0; });
+  rDraw(); $("rMsg").textContent="Saving soon…"; clearTimeout(RT); RT=setTimeout(rSave,1200);
+}
+function rFlush(){ if(RT){ clearTimeout(RT); rSave(); } }
+function rSave(){
+  RT=null; $("rMsg").textContent="Saving…";
+  api("retail",{method:"PUT",body:JSON.stringify(RS)}).then(function(j){ $("rMsg").textContent=j.ok?"All changes saved.":(j.error||"Not saved."); })
+    .catch(function(){ $("rMsg").textContent="Not saved. Check your connection."; });
+}
+function rFit(printing){
+  var sh=$("rs"); sh.style.transform=""; sh.parentNode.style.height="";
+  if(printing){ /* one page: shrink only if it runs long */
+    var over=sh.scrollHeight/(11*96); if(over>1) sh.style.transform="scale("+(1/over).toFixed(4)+")"; return; }
+  var w=sh.parentNode.parentNode.clientWidth, full=8.5*96;
+  if(w&&w<full){ var k=w/full; sh.style.transform="scale("+k.toFixed(4)+")"; sh.parentNode.style.height=(sh.scrollHeight*k)+"px"; }
+}
+function rDraw(){
+  var j=RJ, c=j.club, d=(j.designs||[]).filter(function(x){return x.id===RS.design;})[0], f=d&&d.filaments||{};
+  var hx=function(v,dflt){ var m=String(v||"").match(/#[0-9a-f]{6}/i); return m?m[0]:dflt; };
+  var crest=!d||!d.hasCrest?"":'<div class="rcrest" style="background:'+esc(hx(f.housing,"#1E4A3A"))+';border-color:'+esc(hx(f.accents,"#C2A458"))+'">'+
+    (d.oneColor?'<i style="--u:url(/api/club/'+slug+'/crest/'+encodeURIComponent(d.id)+');background:'+esc(hx(f.accents,"#C2A458"))+'"></i>':'<img alt="" src="/api/club/'+slug+'/crest/'+encodeURIComponent(d.id)+'">')+'</div>';
+  var desk=RS.showDesk&&j.desk!==false;
+  var prods=RS.sizes.map(function(k){
+    var dkOn=desk&&k!=="wall";
+    return '<div class="rp"><div class="pic"><img alt="" src="/club_'+k+'.png" style="height:'+PIC_H[k]+'px">'+
+      (dkOn?'<img alt="" src="/club_desk_'+k+'.png" style="height:'+Math.round(PIC_H[k]*DESK_MM[k]/+k)+'px">':'')+'</div>'+
+      '<b>'+NAMES[k]+'</b><div class="sz">'+(k==="wall"?"229 mm (9 in) tall, hangs on the wall":k+" mm ("+(k/25.4).toFixed(1)+" in) tall")+'</div>'+
+      '<div class="pr">'+rMoney(RS.prices[k])+'</div>'+
+      (dkOn?'<div class="dk">Desk stand, '+DESK_MM[k]+' mm ('+(DESK_MM[k]/25.4).toFixed(1)+' in) tall: <strong>'+rMoney(RS.desk[k])+'</strong></div>':'')+'</div>';
+  }).join("");
+  var lines=[]; if(d){ if(String(d.club_name||"").trim()) lines.push(String(d.club_name).trim()); if(String(d.lower_line||"").trim()) lines.push(String(d.lower_line).trim()); }
+  var inc="Every clock carries "+esc(c.name)+"'s "+(d&&d.hasCrest?"crest and ":"")+"lettering"+(lines.length?" ("+esc(lines.join(" · "))+")":"")+", made to order and assembled without glue."+
+    (RS.personalize?" Add your own line on the dial, under the XII, up to 24 characters: your name, a tournament win, a year.":"");
+  var dl=RS.deadline?new Date(RS.deadline+"T12:00:00").toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"}):"";
+  var rows=""; for(var i=0;i<4;i++) rows+='<tr><td></td>'+(desk?'<td class="box">☐ Post ☐ Desk</td>':'')+(RS.personalize?'<td></td>':'')+'<td></td><td></td><td></td></tr>';
+  $("rs").innerHTML='<div class="rh">'+crest+'<div><div class="rclub">'+esc(c.name)+'</div><h1>'+esc(RS.title||"Order your club clock")+'</h1></div></div>'+
+    (RS.intro?'<p class="rintro">'+esc(RS.intro)+'</p>':'')+
+    (prods?'<div class="rprods">'+prods+'</div>':'<p class="rintro">Pick at least one clock to show.</p>')+
+    '<p class="rinc">'+inc+(RS.taxNote?' '+esc(RS.taxNote)+'.':'')+'</p>'+
+    '<h2>Your details</h2><div class="rf"><div>Name</div><div>Member number</div><div>Phone</div><div>Email</div></div>'+
+    '<h2>Your order</h2><table><thead><tr><th style="width:24%">Clock (size)</th>'+(desk?'<th>Stand</th>':'')+(RS.personalize?'<th style="width:30%">Line on the dial (optional)</th>':'')+
+    '<th>Qty</th><th>Price</th><th>Total</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+    '<div class="tot">Order total <span></span></div>'+
+    '<div class="rret">'+(RS.returnTo||dl?'<b>Return this form'+(RS.returnTo?' to '+esc(RS.returnTo):'')+(dl?' by '+esc(dl):'')+'.</b> ':'')+
+      (RS.payment?esc(RS.payment)+'. ':'')+(RS.note?esc(RS.note):'')+'</div>'+
+    '<div class="rfoot"><span>'+esc(c.name)+'</span><span>Club Clocks</span></div>';
+  rFit(false);
 }
 load();
 })();

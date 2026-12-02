@@ -5,10 +5,11 @@
  *   POST /api/club/<slug>/logout
  *   GET  /api/club/<slug>/me               the club, its saved designs, its wholesale prices, its orders
  *   GET  /api/club/<slug>/crest/<design>   a saved design's crest (the one-color print version)
+ *   PUT  /api/club/<slug>/retail           the club's retail order form: its own prices, title, dates, notes
  *
  * Everything but login needs the cookie. Clubs are set up in the shop admin (Clubs tab).
  */
-import { readJSON, gh, BRANCH, readClub, hasClubCookie, clubHash, clubCookie, clubFormKey, clubPrices, getSettings, activeOoo, str } from '../lib/shop.mjs';
+import { updateJSON, num, readJSON, gh, BRANCH, readClub, hasClubCookie, clubHash, clubCookie, clubFormKey, clubPrices, getSettings, activeOoo, str } from '../lib/shop.mjs';
 
 export const config = { path: ['/api/club/*'] };
 const H = { 'cache-control': 'no-store', 'x-robots-tag': 'noindex' };
@@ -54,9 +55,28 @@ export default async (req) => {
       return json({
         club: { name: club.name, slug, contact: club.contact || '', email: club.email || '', phone: club.phone || '', welcome: club.welcome || '' },
         designs: (club.designs || []).map(({ crest, crestOriginal, ams, ...d }) => ({ ...d, hasCrest: !!(crest || crestOriginal), oneColor: !!crest })),
-        ...pricing, desk: s.offer.desk, setupWaived: !!club.setupWaived, formKey: clubFormKey(club), orders, ooo: activeOoo(s),
+        ...pricing, desk: s.offer.desk, retail: club.retail || null, setupWaived: !!club.setupWaived, formKey: clubFormKey(club), orders, ooo: activeOoo(s),
         business: { name: s.business.name, email: s.business.email, phone: s.business.phone },
       });
+    }
+    // the club's own retail order form (club.html at /club/<slug>/retail): prices the club sets for its members
+    if (parts[1] === 'retail' && parts.length === 2 && req.method === 'PUT') {
+      const b = await req.json().catch(() => ({}));
+      const prices = {}, desk = {};
+      for (const k of ['516', '440', '363', 'wall']) {
+        const v = num((b.prices || {})[k]); if (v > 0 && v < 100000) prices[k] = Math.round(v * 100) / 100;
+        const d = num((b.desk || {})[k]); if (d > 0 && d < 100000 && k !== 'wall') desk[k] = Math.round(d * 100) / 100;
+      }
+      const designs = new Set((club.designs || []).map((d) => d.id));
+      const retail = {
+        prices, desk, sizes: (Array.isArray(b.sizes) ? b.sizes : []).filter((k) => ['516', '440', '363', 'wall'].includes(k)),
+        showDesk: b.showDesk !== false, design: designs.has(b.design) ? b.design : '',
+        title: str(b.title, 80).trim(), intro: str(b.intro, 500).trim(), deadline: /^\d{4}-\d{2}-\d{2}$/.test(b.deadline || '') ? b.deadline : '',
+        returnTo: str(b.returnTo, 200).trim(), payment: str(b.payment, 300).trim(), note: str(b.note, 500).trim(),
+        personalize: b.personalize !== false, taxNote: str(b.taxNote, 120).trim(), updatedAt: new Date().toISOString(),
+      };
+      await updateJSON(`clubs/${slug}.json`, (c) => ({ ...c, retail }), `Club ${slug}: retail order form`);
+      return json({ ok: true, retail });
     }
     if (parts[1] === 'crest' && DESIGN.test(parts[2] || '') && req.method === 'GET') {
       const d = (club.designs || []).find((x) => x.id === parts[2]);
