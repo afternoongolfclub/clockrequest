@@ -659,16 +659,18 @@ var HOUSING_MM={"516":187.5,"440":168.8,"363":151.9,"wall":228.8};
 function sizeKey(){ return SIZE_OF[S.style]||"516"; }
 /* desk clocks: the desk adapter replaces the post's pedestal, eave and roof (round base + adapter + round post + head) */
 var DESK_MM={"516":413,"440":356,"363":299};
-function isDesk(){ return S.mount==="desk" && sizeKey()!=="wall"; }
+function isDesk(){ return S.mount==="desk" && sizeKey()!=="wall" && window.CC_DESK!==false; }
 function drawMount(){
   var k=sizeKey(), row=$("mountRow"); if(!row) return;
-  row.hidden=(k==="wall"); if(k==="wall") return;
+  if(window.CC_DESK===false) S.mount="post";          /* desk clocks switched off in the shop's Settings */
+  row.hidden=(k==="wall"||window.CC_DESK===false); if(row.hidden) return;
   $("mPostH").textContent=k+" mm ("+inch(+k)+" in) tall";
   $("mDeskH").textContent=DESK_MM[k]+" mm ("+inch(DESK_MM[k])+" in) tall";
   $("mNote").textContent=isDesk()?"Same head and post on a shorter stand: the desk adapter takes the place of the pedestal and roof. Same price.":
     "Full height for a counter, pro shop or tee box. Desk is the same clock on a shorter stand for an office or shelf.";
   Array.prototype.forEach.call(row.querySelectorAll("input"),function(r){ r.checked=(r.value===(S.mount||"post")); });
 }
+window.addEventListener("cc-status",function(){ drawMount(); render(); });
 Array.prototype.forEach.call(document.querySelectorAll("#mountRow input"),function(r){
   r.addEventListener("change",function(){ S.mount=r.value; drawMount(); render(); });
 });
@@ -1393,6 +1395,7 @@ syncHidden();
 <script>
 /* out of office: the shop switches this on in the admin's Settings; nothing shows otherwise */
 (function(){ try{ fetch("/api/status").then(function(r){ return r.ok?r.json():null; }).then(function(d){
+  if(d&&d.desk===false){ window.CC_DESK=false; try{ window.dispatchEvent(new Event("cc-status")); }catch(e){} }
   if(!d||!d.ooo||!d.ooo.message) return; var el=document.getElementById("oooNote"); if(!el) return;
   el.innerHTML="<b>Production note.</b> "; el.appendChild(document.createTextNode(d.ooo.message)); el.hidden=false; }).catch(function(){}); }catch(e){} })();
 </script>

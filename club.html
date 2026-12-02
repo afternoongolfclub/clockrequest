@@ -213,7 +213,7 @@ function render(j){
     '<div class="fee"><b>'+(j.setupWaived?"Waived":money(j.setupFee))+'</b><span>'+(j.setupWaived?"No setup fee on new designs for "+esc(c.name)+".":"One-time setup for a new design. Reorders of a saved design have no setup fee.")+'</span></div>'+
     '<div class="fee"><b>Included</b><span>Standard colors: Navy or Mistletoe Green housing, Gold or Bronze trim.</span></div>'+
     '<div class="fee"><b>+'+money(j.customFee)+'</b><span>Per custom color, per order, based on availability.</span></div>'+
-    '<p class="sub" style="grid-column:1/-1;margin:2px 0 0"><b>Desk clocks:</b> any post clock can come on the desk stand instead, a shorter base for an office or shelf (413, 356 or 299 mm tall), at the same price. Choose <b>Desk</b> when you order.</p>';
+    (j.desk===false?'':'<p class="sub" style="grid-column:1/-1;margin:2px 0 0"><b>Desk clocks:</b> any post clock can come on the desk stand instead, a shorter base for an office or shelf (413, 356 or 299 mm tall), at the same price. Choose <b>Desk</b> when you order.</p>');
   // orders
   if(!(j.orders||[]).length){$("orders").innerHTML='<div class="empty">No orders yet. Pick a design above to place your first one.</div>';}
   else $("orders").innerHTML='<table><thead><tr><th>Order</th><th class="hide-s">Date</th><th>Clock</th><th>Qty</th><th>Status</th><th></th></tr></thead><tbody>'+

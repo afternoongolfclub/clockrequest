@@ -517,6 +517,11 @@ table.inv button.lnk{appearance:none;border:0;background:none;padding:0;font:600
       </div>
     </div>
     <div class="card" style="margin-bottom:14px">
+      <h2>Desk clocks</h2>
+      <p class="note" style="margin:-4px 0 10px">Lets customers pick a desk stand for any post clock on the order site and club pages. Off hides the choice and the desk mentions on the wholesale page, wholesale sheets and club pages. Orders already placed keep their stand.</p>
+      <label class="chk" style="font-size:15px;font-weight:600"><input type="checkbox" id="offDesk"> Offer desk clocks</label>
+    </div>
+    <div class="card" style="margin-bottom:14px">
       <h2>Out of office</h2>
       <p class="note" style="margin:-4px 0 10px">While this is on, the order site, the wholesale page and every quote and invoice show your message, so customers know production is delayed. It switches itself off after the "back on" date.</p>
       <label class="chk" style="font-size:15px;font-weight:600"><input type="checkbox" id="oOn"> Out of office</label>
@@ -1098,6 +1103,7 @@ function fillSettings(){
   const b=SETTINGS.business, d=SETTINGS.docs, o=SETTINGS.ooo;
   $("sbName").value=b.name||""; $("sbOwner").value=b.owner||""; $("sbEmail").value=b.email||""; $("sbPhone").value=b.phone||""; $("sbSite").value=b.site||""; $("sbAddr").value=b.address||"";
   $("sdQDays").value=d.quoteDays; $("sdIDays").value=d.invoiceDays; $("sdQTerms").value=d.quoteTerms||""; $("sdPay").value=d.payment||""; $("sdITerms").value=d.invoiceTerms||"";
+  $("offDesk").checked=!SETTINGS.offer||SETTINGS.offer.desk!==false;
   $("oOn").checked=!!o.on; $("oFrom").value=o.from||""; $("oUntil").value=o.until||""; $("oMsg").value=o.message||"";
   drawOooBar();
 }
@@ -1116,7 +1122,8 @@ $("oDefault").addEventListener("click",()=>{
 async function saveSettings(auto){
   const s={business:{name:$("sbName").value,owner:$("sbOwner").value,email:$("sbEmail").value,phone:$("sbPhone").value,site:$("sbSite").value,address:$("sbAddr").value},
     docs:{quoteDays:+$("sdQDays").value,invoiceDays:+$("sdIDays").value,quoteTerms:$("sdQTerms").value,payment:$("sdPay").value,invoiceTerms:$("sdITerms").value},
-    ooo:{on:$("oOn").checked,from:$("oFrom").value,until:$("oUntil").value,message:$("oMsg").value.trim()}};
+    ooo:{on:$("oOn").checked,from:$("oFrom").value,until:$("oUntil").value,message:$("oMsg").value.trim()},
+    offer:{desk:$("offDesk").checked}};
   if(s.ooo.on&&!s.ooo.message){ if(auto===true) return; $("setMsg").textContent="Write the message customers will see (or use Write the message for me)."; show("set"); $("oMsg").focus(); return; }
   $("setSave").disabled=true; $("setMsg").textContent="Saving…";
   try{ const r=await api("settings",{method:"PUT",body:JSON.stringify({settings:s})}); SETTINGS=r.settings; if(auto===true){ if(typeof renderDash==="function") renderDash(); } else keepFocus(fillSettings);

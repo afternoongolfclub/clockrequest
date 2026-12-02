@@ -54,7 +54,7 @@ export default async (req) => {
       return json({
         club: { name: club.name, slug, contact: club.contact || '', email: club.email || '', phone: club.phone || '', welcome: club.welcome || '' },
         designs: (club.designs || []).map(({ crest, crestOriginal, ams, ...d }) => ({ ...d, hasCrest: !!(crest || crestOriginal), oneColor: !!crest })),
-        ...pricing, setupWaived: !!club.setupWaived, formKey: clubFormKey(club), orders, ooo: activeOoo(s),
+        ...pricing, desk: s.offer.desk, setupWaived: !!club.setupWaived, formKey: clubFormKey(club), orders, ooo: activeOoo(s),
         business: { name: s.business.name, email: s.business.email, phone: s.business.phone },
       });
     }

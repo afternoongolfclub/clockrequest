@@ -58,6 +58,7 @@ export const DEFAULT_SETTINGS = {
     invoiceTerms: 'Thank you for your order.',
   },
   ooo: { on: false, from: '', until: '', message: '' },
+  offer: { desk: true },          // what the order site offers: desk clocks (the desk stand) on or off
 };
 
 export function cleanSettings(b) {
@@ -71,6 +72,7 @@ export function cleanSettings(b) {
       quoteTerms: str(dc.quoteTerms ?? d.docs.quoteTerms, 1500), payment: str(dc.payment ?? d.docs.payment, 1500),
       invoiceTerms: str(dc.invoiceTerms ?? d.docs.invoiceTerms, 1500) },
     ooo: { on: !!o.on, from: date(o.from), until: date(o.until), message: str(o.message, 600) },
+    offer: { desk: (x.offer || {}).desk !== false },
   };
 }
 export async function getSettings() {
