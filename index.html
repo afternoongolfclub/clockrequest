@@ -263,6 +263,12 @@ dialog.picker::backdrop{background:rgba(10,12,15,.45)}
 .tot b.price,.tot .price{color:var(--brass-ink);font-weight:700}
 footer.foot{border-top:1px solid var(--rule);padding-block:20px;color:var(--muted);font-size:12.5px}
 .styles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stage{position:relative}
+@media (max-width:640px){.stage:has(.pmount:not([hidden])){padding-top:56px}}
+.pmount{position:absolute;top:12px;left:12px;z-index:3;display:flex;gap:0;border:1px solid var(--rule);border-radius:999px;padding:3px;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.pmount button{border:0;background:none;white-space:nowrap;font:600 13px var(--ui);color:var(--muted);padding:6px 16px;border-radius:999px;cursor:pointer}
+.pmount button[aria-pressed="true"]{background:var(--brass);color:#fff}
+.pmount button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .mount{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}
 .mount .mlab{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-right:4px}
 .mopt{position:relative;cursor:pointer}
@@ -326,6 +332,9 @@ body.asm-open{overflow:hidden}
     <div class="stagecol">
       <div class="stagewrap">
         <div class="stage">
+          <div class="pmount" id="pMount" role="radiogroup" aria-label="Show the clock as">
+            <button type="button" data-m="post" aria-pressed="true">Full post</button><button type="button" data-m="desk" aria-pressed="false">Desk</button>
+          </div>
           
           <div class="zoomwrap" id="zoomWrap">
           <div class="postpic" id="postPic">
@@ -663,13 +672,18 @@ function isDesk(){ return S.mount==="desk" && sizeKey()!=="wall" && window.CC_DE
 function drawMount(){
   var k=sizeKey(), row=$("mountRow"); if(!row) return;
   if(window.CC_DESK===false) S.mount="post";          /* desk clocks switched off in the shop's Settings */
-  row.hidden=(k==="wall"||window.CC_DESK===false); if(row.hidden) return;
+  row.hidden=(k==="wall"||window.CC_DESK===false); $("pMount").hidden=row.hidden; if(row.hidden) return;
   $("mPostH").textContent=k+" mm ("+inch(+k)+" in) tall";
   $("mDeskH").textContent=DESK_MM[k]+" mm ("+inch(DESK_MM[k])+" in) tall";
   $("mNote").textContent=isDesk()?"Same head and post on a shorter stand: the desk adapter takes the place of the pedestal and roof. Same price.":
     "Full height for a counter, pro shop or tee box. Desk is the same clock on a shorter stand for an office or shelf.";
   Array.prototype.forEach.call(row.querySelectorAll("input"),function(r){ r.checked=(r.value===(S.mount||"post")); });
+  Array.prototype.forEach.call(document.querySelectorAll("#pMount button"),function(b){ b.setAttribute("aria-pressed",b.getAttribute("data-m")===(isDesk()?"desk":"post")?"true":"false"); });
 }
+/* the toggle over the preview: flip between the full post and the desk clock (same choice as Stand) */
+Array.prototype.forEach.call(document.querySelectorAll("#pMount button"),function(b){
+  b.addEventListener("click",function(){ S.mount=b.getAttribute("data-m"); drawMount(); render(); });
+});
 window.addEventListener("cc-status",function(){ drawMount(); render(); });
 Array.prototype.forEach.call(document.querySelectorAll("#mountRow input"),function(r){
   r.addEventListener("change",function(){ S.mount=r.value; drawMount(); render(); });
@@ -677,10 +691,12 @@ Array.prototype.forEach.call(document.querySelectorAll("#mountRow input"),functi
 function renderPost(){
   var g=PG && PG[sizeKey()]; if(!g) return;
   var body=S.fil.body.hex, acc=S.fil.accent.hex, dial=S.fil.dial.hex, num=S.fil.numeral.hex;
-  var v=g.view; $("post").setAttribute("viewBox",v.join(" "));
-  $("postPic").style.aspectRatio=g.px[0]+" / "+g.px[1]; $("postPic").style.setProperty("--ar",(g.px[0]/g.px[1]).toFixed(4));
+  /* desk clocks: the same picture framing with the bottom cropped (the head sits in the same place) */
+  var dk=isDesk()&&g.desk, fr=dk?g.desk:g;
+  var v=fr.view; $("post").setAttribute("viewBox",v.join(" "));
+  $("postPic").style.aspectRatio=fr.px[0]+" / "+fr.px[1]; $("postPic").style.setProperty("--ar",(fr.px[0]/fr.px[1]).toFixed(4));
   $("pOver").setAttribute("transform","matrix("+g.overlay.join(" ")+")");
-  paintPic(sizeKey(),[body,acc,dial,num]);
+  paintPic((dk?"desk_":"")+sizeKey(),[body,acc,dial,num]);
   acc=shadeHex(acc,g.gold_k);
   /* club name: arched over the drum, shrunk until it fits the arc (as the plate builder does) */
   var n=g.name, cy=g.dial_cy, r=n.r, a0=(90+n.span/2)*Math.PI/180, a1=(90-n.span/2)*Math.PI/180, pts=[], i, t;
@@ -762,6 +778,7 @@ function renderPost(){
   $("zoomWrap").classList.toggle("zoomed",!!S.zoom);
   $("dimNote").textContent = sizeKey()==="wall"
     ? "Wall clock "+mmIn(g.height)+" tall, "+mmIn(g.head_w)+" wide, 42 mm (1.6 in) deep · dial Ø"+mmIn(g.dial_d)+" · hangs on one screw or two"
+    : isDesk()&&g.desk ? "Desk clock "+mmIn(g.desk.height)+" tall · the "+sizeKey()+" mm post clock on the desk stand · housing "+mmIn(Math.round(HOUSING_MM[sizeKey()]||0))+" tall, "+mmIn(g.head_w)+" wide · dial Ø"+mmIn(g.dial_d)
     : "Post clock "+mmIn(g.height)+" tall · housing "+mmIn(Math.round(HOUSING_MM[sizeKey()]||0))+" tall, "+mmIn(g.head_w)+" wide · dial Ø"+mmIn(g.dial_d);
   $("howTo").href="assembly.html?size="+sizeKey();
 }
