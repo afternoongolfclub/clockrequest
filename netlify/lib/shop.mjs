@@ -122,6 +122,7 @@ export async function makeDoc(id, kind, b, by) {
     const days = parseInt(b.days, 10);
     doc = { no, token, status: 'sent', createdAt: now, lines, ...t, notes: str(b.notes, 1500).trim(),
       ...(by && by.rep ? { by: { rep: by.rep, name: str(by.name, 80) } } : {}),
+      ...(b.auto === true ? { auto: true } : {}),          // made automatically for an approved order (Invoices tab)
       ...(kind === 'quote' ? { validUntil: addDays(Number.isFinite(days) ? days : settings.docs.quoteDays) }
                            : { dueDate: addDays(Number.isFinite(days) ? days : settings.docs.invoiceDays) }) };
     const older = list.map((q) => (kind === 'quote' && q.status === 'sent' ? { ...q, status: 'superseded' } : q));

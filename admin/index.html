@@ -357,7 +357,7 @@ table.inv button.lnk{appearance:none;border:0;background:none;padding:0;font:600
     </div>
     <div id="iPanel"></div>
     <div class="card" style="padding:6px 10px"><div style="overflow-x:auto"><table class="inv" id="invTable"></table></div></div>
-    <p class="note" id="iNote" style="margin-top:8px">Invoices are made on each order (yours and your sales reps'). Payments recorded here go on the order, like the ones you add there.</p>
+    <p class="note" id="iNote" style="margin-top:8px">Every approved order with a price gets an invoice automatically, from its accepted quote or its price list. If the order's total changes before the invoice is emailed or paid, it's remade to match. You and your sales reps can still make invoices by hand on any order. Payments recorded here go on the order, like the ones you add there.</p>
   </section>
 
   <section id="v-buy" role="tabpanel" aria-labelledby="t-buy" hidden>
@@ -574,6 +574,7 @@ table.inv button.lnk{appearance:none;border:0;background:none;padding:0;font:600
   </div>
 </div>
 
+<script src="/admin/palette.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -717,7 +718,7 @@ async function load(){
       api("team").catch(()=>({})),api("locations").catch(()=>({}))]);
     CLUBS=cl.clubs||[]; TEAM=tm.reps||[]; LOCS=lc.locations||[]; ORDERS=o.orders||[]; BUYS=b.purchases||[]; mergeCost(c.costing); WHOLESALE=w.wholesale||null;
     if(st.settings){ SETTINGS=st.settings; fillSettings(); }
-    renderAll();
+    renderAll(); autoInvoices();
   }catch(e){ showErr(e); $("orders").innerHTML='<div class="empty">Orders could not be loaded.</div>'; }
 }
 function renderAll(){ if(!EDIT&&!BDIRTY) bForm(); renderDash(); renderOrders(); renderBuys(); renderCost(); if(!$("v-inv").hidden) renderInv(); }
@@ -987,7 +988,7 @@ async function saveOrder(){
     me.loadedAt=r.admin.updatedAt;
     if(CUR===me&&EDITS!==v){ me.admin.updatedAt=r.admin.updatedAt; me.o.admin=Object.assign({},me.admin); ORDER_AUTO.kick(); }   // more typed while saving: keep it, save again
     else { me.admin=r.admin; me.o.admin=r.admin; if(CUR===me){ DIRTY=false; $("dMsg").textContent="All changes saved."; keepFocus(renderOrder); } }
-    renderDash(); renderOrders();
+    renderDash(); renderOrders(); autoInvoices(me.id);
   }catch(e){
     if(e.status===409&&e.body&&e.body.admin){ CUR.o.admin=e.body.admin; DIRTY=false; const id=CUR.id; $("sheet").hidden=true; CUR=null; openOrder(id).then(()=>{ $("dMsg").textContent=e.message; }); renderDash(); renderOrders(); }
     else $("dMsg").textContent="Not saved: "+e.message+". It will try again when you make another change, or press Save.";
@@ -1039,22 +1040,26 @@ function drawDocs(){
 // quote/invoice changes come back from the server; keep the rest of the sheet (and any unsaved edits) as they are
 function mergeDocs(adm){ ["quotes","invoices","status","history","updatedAt","price","ship","pricing","setup"].forEach(k=>{ if(adm[k]!==undefined&&(k==="quotes"||k==="invoices"||k==="updatedAt"||!DIRTY)) CUR.admin[k]=adm[k]; });
   CUR.loadedAt=adm.updatedAt; CUR.o.admin=Object.assign({},CUR.o.admin||{},adm); renderOrders(); renderDash(); }
-function docEditor(kind){
-  const o=CUR.o, a=CUR.admin, q=qty(o), inv=kind==="invoice";
-  if(DIRTY){ $("dMsg").innerHTML='<b style="color:var(--warn)">Save your changes first</b>, so the '+kind+' uses them.'; return; }
-  // start from the accepted quote (invoices), else this order's price list
+// an order's lines for a quote or invoice: the accepted quote (invoices), else its price list
+function docLines(o,a,kind){
+  const q=qty(o), inv=kind==="invoice";
   const acc=(a.quotes||[]).filter(x=>x.status==="accepted").pop();
   let lines;
   if(inv&&acc) lines=acc.lines.map(l=>({desc:l.desc,qty:l.qty,unit:l.unit}));
   else {
     const auto=a.pricing==="wholesale"||a.pricing==="retail", cc=customColors(o);
     const setup=a.setup&&auto?SETUP_FEE:0, colors=auto?cc.length*CUSTOM_FEE:0, clocks=Math.max(0,(+a.price||price(o))-setup-colors);
-    const what=(size(o)==="wall"?"Wall clock 229 mm (9.0 in)":"Post clock "+SIZEL[size(o)])+", custom lettering"+(o.files.some(f=>/^crest/.test(f))?" and crest":"")+" — "+(o.order.club_name||club(o));
+    const what=(size(o)==="wall"?"Wall clock 229 mm (9.0 in)":"Post clock "+SIZEL[size(o)])+", custom lettering"+((o.files||[]).some(f=>/^crest/.test(f))?" and crest":"")+" — "+(o.order.club_name||club(o));
     lines=[{desc:what,qty:q,unit:Math.round(clocks/q*100)/100}];
     if(setup) lines.push({desc:"Setup fee, first run of this design",qty:1,unit:setup});
     if(colors) cc.forEach(c=>lines.push({desc:"Custom color: "+String(c).replace(/\s*#[0-9A-Fa-f]{6}/,"").replace(/^PLA (Basic|Matte|Metal) /,"")+" (per order)",qty:1,unit:CUSTOM_FEE}));
   }
-  let ship=inv&&acc?acc.ship:(+a.ship||0); const days=inv?SETTINGS.docs.invoiceDays:SETTINGS.docs.quoteDays;
+  return { lines, ship: inv&&acc?acc.ship:(+a.ship||0) };
+}
+function docEditor(kind){
+  const o=CUR.o, a=CUR.admin, inv=kind==="invoice";
+  if(DIRTY){ $("dMsg").innerHTML='<b style="color:var(--warn)">Save your changes first</b>, so the '+kind+' uses them.'; return; }
+  let { lines, ship }=docLines(o,a,kind); const days=inv?SETTINGS.docs.invoiceDays:SETTINGS.docs.quoteDays;
   const ed=$("dDocEd");
   const draw=()=>{
     const sub=lines.reduce((t,l)=>t+(+l.qty||0)*(+l.unit||0),0);
@@ -1162,7 +1167,20 @@ $("newSpec").addEventListener("click",()=>{
   if(!box.hidden){ box.hidden=true; return; }
   const last=ORDERS.find(o=>o.order.filaments&&o.order.filaments.housing)||{order:{filaments:{}}};
   const f=last.order.filaments||{};
-  const opts=k=>[...new Set(ORDERS.map(o=>o.order.filaments&&o.order.filaments[k]).filter(Boolean))].map(v=>'<option value="'+esc(v)+'">').join("");
+  // color menus: the standard colors first, then every filament the order site offers (same list)
+  const SLOTK={housing:"body",accents:"accent",dial:"dial",numerals:"numeral"};
+  const PAL=window.CC_PALETTE||[], STDC=window.CC_STD||{};
+  const filStr=(series,name)=>{ const g=PAL.find(x=>x[0]===series), c=g&&g[1].find(y=>y[0]===name); return c?series+" "+name+" "+c[1]:""; };
+  const hexOf=v=>(String(v).match(/#[0-9a-f]{6}/i)||[""])[0];
+  const menu=k=>{
+    const std=(STDC[SLOTK[k]]||[]).map(x=>[filStr(x[0],x[1]),x[2]+" ("+x[0].replace("PLA ","")+")"]).filter(x=>x[0]);
+    const cur=f[k]||(std[0]&&std[0][0])||"";
+    const all=[].concat(...PAL.map(g=>g[1].map(c=>g[0]+" "+c[0]+" "+c[1])));
+    return (cur&&!all.includes(cur)?'<option value="'+esc(cur)+'" selected>'+esc(cur)+'</option>':'')+
+      '<optgroup label="Standard">'+std.map(x=>'<option value="'+esc(x[0])+'"'+(x[0]===cur?' selected':'')+'>'+esc(x[1])+'</option>').join("")+'</optgroup>'+
+      PAL.map(g=>'<optgroup label="'+esc(g[0])+' (custom)">'+g[1].map(c=>{ const v=g[0]+" "+c[0]+" "+c[1];
+        return '<option value="'+esc(v)+'"'+(v===cur&&!std.some(x=>x[0]===v)?' selected':'')+'>'+esc(c[0])+'</option>'; }).join("")+'</optgroup>').join("");
+  };
   box.innerHTML='<div class="newcard"><h2>New spec order</h2><p class="note" style="margin:0 0 10px">Clocks built for stock or display, with no customer yet. To reuse a club’s crest, open that club’s order and choose <b>Duplicate</b> → Spec order instead.</p>'+
     '<div class="grid3"><div><label class="f" for="sLabel">What it’s for</label><input id="sLabel" maxlength="120" placeholder="Pro shop display, show stock…"></div>'+
     '<div><label class="f" for="sSize">Size</label><select id="sSize">'+Object.keys(SIZEL).map(k=>'<option value="'+k+'">'+esc(SIZEL[k])+'</option>').join("")+'</select></div>'+
@@ -1171,11 +1189,13 @@ $("newSpec").addEventListener("click",()=>{
     '<div><label class="f" for="sDial">On the dial, under the XII</label><input id="sDial" maxlength="24"></div>'+
     '<div><label class="f" for="sLower">Under the dial</label><input id="sLower" maxlength="30"></div></div>'+
     '<div class="grid3" style="margin-top:10px">'+[["housing","Housing"],["accents","Accents"],["dial","Dial"],["numerals","Numerals"]].map(x=>
-      '<div><label class="f" for="sF_'+x[0]+'">'+x[1]+' filament</label><input id="sF_'+x[0]+'" list="sL_'+x[0]+'" value="'+esc(f[x[0]]||"")+'" maxlength="80"><datalist id="sL_'+x[0]+'">'+opts(x[0])+'</datalist></div>').join("")+
+      '<div><label class="f" for="sF_'+x[0]+'">'+x[1]+'</label><div style="display:flex;gap:8px;align-items:center"><span class="sw" id="sW_'+x[0]+'" style="width:22px;height:22px;flex:none;border-radius:50%;border:1px solid var(--rule)"></span>'+
+      '<select id="sF_'+x[0]+'" style="flex:1;min-width:0">'+menu(x[0])+'</select></div></div>').join("")+
     '<div><label class="f" for="sBy">Needed by</label><input id="sBy" type="date"></div></div>'+
     '<div style="margin-top:10px"><label class="f" for="sNotes">Notes</label><input id="sNotes" maxlength="1000"></div>'+
     '<div class="bacts"><button class="btn primary" id="sGo" type="button">Create spec order</button><button class="btn" id="sCancel" type="button">Cancel</button><span class="msg" id="sMsg"></span></div></div>';
   box.hidden=false; $("sLabel").focus();
+  ["housing","accents","dial","numerals"].forEach(k=>{ const sw=()=>{ $("sW_"+k).style.background=hexOf($("sF_"+k).value)||"transparent"; }; sw(); $("sF_"+k).addEventListener("change",sw); });
   $("sCancel").addEventListener("click",()=>{ box.hidden=true; });
   $("sGo").addEventListener("click",async()=>{
     $("sGo").disabled=true; $("sMsg").textContent="Creating…";
@@ -1550,6 +1570,39 @@ function invVisible(rows){
   const q=$("iq").value.trim().toLowerCase();
   return rows.filter(r=>(IFILT==="all"||(IFILT==="unpaid"?r.st!=="paid":IFILT==="unsent"?!r.last&&r.st!=="paid":r.st===IFILT))&&
     (!q||[club(r.o),onum(r.o),r.d.no,r.email,(r.o.order.customer||{}).contact,r.d.by&&r.d.by.name].join(" ").toLowerCase().includes(q)));
+}
+/* ---------- automatic invoices ----------
+   Every order that's approved or further along, has a price, and has no invoice yet gets one, made from
+   its accepted quote or its price list. An automatic invoice nobody has emailed or been paid on is
+   remade when the order's total changes (new S&H, a price change). Runs when the admin loads and
+   after an order saves; anything you make or edit by hand is left alone. */
+const BILLABLE=["approved","printing","ready","delivered"];
+const docTotal=d=>(d.lines||[]).reduce((t,l)=>t+(+l.qty||0)*(+l.unit||0),0)+(+d.ship||0);
+let AUTO_INV_BUSY=false;
+async function autoInvoices(onlyId){
+  if(AUTO_INV_BUSY) return; AUTO_INV_BUSY=true; let made=0;
+  try{
+    for(const o of ORDERS){
+      if(onlyId&&o.id!==onlyId) continue;
+      const a=o.admin||{}; if(!BILLABLE.includes(status(o))||!(billed(o)>0)) continue;
+      if(CUR&&CUR.o===o&&DIRTY) continue;
+      const live=(a.invoices||[]).filter(d=>d.status!=="withdrawn");
+      const { lines, ship }=docLines(o,a,"invoice");
+      if(!lines.length||!(lines.reduce((t,l)=>t+l.qty*l.unit,0)>0)) continue;
+      const want=Math.round((lines.reduce((t,l)=>t+l.qty*l.unit,0)+(+ship||0))*100)/100;
+      if(live.length){
+        // only remake our own untouched invoice, and only when the total moved
+        const d=live.length===1&&live[0].auto&&!(live[0].emailed||[]).length&&!(paid(o)>0)?live[0]:null;
+        if(!d||Math.abs(docTotal(d)-want)<0.005) continue;
+        await api("orders/"+encodeURIComponent(o.id)+"/docs/"+encodeURIComponent(d.no)+"/withdraw",{method:"POST",body:"{}"});
+      } else if((a.invoices||[]).some(d=>!d.auto)) continue;    // you withdrew one yourself: leave it
+      const r=await api("orders/"+encodeURIComponent(o.id)+"/invoices",{method:"POST",body:JSON.stringify({lines,ship,auto:true})});
+      o.admin=Object.assign({},o.admin,r.admin); if(CUR&&CUR.o===o) mergeDocs(r.admin); made++;
+    }
+  }catch(e){ console.warn("auto invoices:",e.message); }
+  AUTO_INV_BUSY=false;
+  if(made){ renderOrders(); renderDash(); if(!$("v-inv").hidden) renderInv(); }
+  return made;
 }
 function renderInv(){
   const all=invRows(), byKey=new Map(all.map(r=>[IKEY(r),r]));
