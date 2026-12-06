@@ -405,6 +405,25 @@ async function createOrder(req, b) {
     };
     const ams = [hex(fil.housing), hex(fil.accents), hex(fil.dial), hex(fil.numerals)];
     if (ams.every(Boolean)) order.ams = ams;          // otherwise the pipeline's default colors
+    // the crest: uploaded here (the one-color print version plus the original), or copied from an order
+    const DATA = /^data:image\/(png|jpeg|svg\+xml|webp);base64,([A-Za-z0-9+/=]+)$/;
+    const up = b.crest || {};
+    const pm = DATA.exec(String(up.print || '')), om = DATA.exec(String(up.original || ''));
+    if (pm && pm[1] === 'png') {
+      const pb = Buffer.from(pm[2], 'base64');
+      if (pb.length > 4e6) throw Object.assign(new Error('That crest is too big'), { status: 413 });
+      crestFiles.push(['crest.png', pb]); order.crest = 'crest.png';
+      if (om) { const ob = Buffer.from(om[2], 'base64'); const ext = { png: 'png', jpeg: 'jpg', 'svg+xml': 'svg', webp: 'webp' }[om[1]];
+        if (ob.length <= 8e6) crestFiles.push([`crest_original.${ext}`, ob]); }
+    } else if (b.crestFrom && ID.test(b.crestFrom)) {
+      const listing = await gh(`contents/requests/${b.crestFrom}?ref=${BRANCH}`);
+      if (listing.ok) for (const f of await listing.json()) {
+        if (f.type !== 'file' || !FILE.test(f.name)) continue;
+        const r = await gh(`contents/requests/${b.crestFrom}/${f.name}?ref=${BRANCH}`, { headers: { Accept: 'application/vnd.github.raw' } });
+        if (r.ok) crestFiles.push([f.name, Buffer.from(await r.arrayBuffer())]);
+      }
+      order.crest = crestFiles.some(([n]) => n === 'crest.png') ? 'crest.png' : (crestFiles[0] || [''])[0];
+    }
     why = 'Spec order made in the shop admin (no customer yet).';
   }
   if (spec) order.spec = true;
@@ -419,7 +438,7 @@ async function createOrder(req, b) {
     status: 'new', price: 0, ship: 0, pricing: spec ? 'none' : 'wholesale', setup: false,
     promised: '', payments: [], notes: '', history: [{ at: new Date().toISOString(), status: 'new' }], updatedAt: new Date().toISOString(),
   };
-  for (const [name, buf] of crestFiles) await putFile(`${dir}/${name}`, buf, `${id}: crest from ${b.from}`);
+  for (const [name, buf] of crestFiles) await putFile(`${dir}/${name}`, buf, `${id}: crest${b.from || b.crestFrom ? ' from ' + (b.from || b.crestFrom) : ' uploaded'}`);
   await putFile(`${dir}/order.json`, Buffer.from(JSON.stringify(order, null, 1) + '\n'), `${spec ? 'Spec order' : 'Reorder'} ${id}: ${order.customer.club}`);
   await putFile(`${dir}/brief.txt`, Buffer.from(shopBrief(order, id, why)), `${id}: brief`);
   await putFile(`${dir}/admin.json`, Buffer.from(JSON.stringify(admin, null, 1) + '\n'), `Admin ${id}: new`);

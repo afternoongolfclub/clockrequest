@@ -106,6 +106,8 @@ label.f{display:block;font-size:12px;font-weight:600;color:var(--ink-2);margin:0
 .seg2 button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
 .chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:10px 0 2px}
 .chk input{width:18px;height:18px;margin:0}
+.cprev{width:96px;height:96px;border-radius:50%;border:5px solid #C2A458;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden;font-size:11px;color:#fff;text-align:center}
+.cprev img,.cprev canvas{max-width:66%;max-height:66%;display:block}
 .newcard{background:var(--surface);border:1px solid var(--brass);border-radius:12px;padding:14px 16px;margin-bottom:12px}
 .newcard h2{margin:0 0 4px}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -1202,18 +1204,67 @@ $("newSpec").addEventListener("click",()=>{
       '<div><label class="f" for="sF_'+x[0]+'">'+x[1]+'</label><div style="display:flex;gap:8px;align-items:center"><span class="sw" id="sW_'+x[0]+'" style="width:22px;height:22px;flex:none;border-radius:50%;border:1px solid var(--rule)"></span>'+
       '<select id="sF_'+x[0]+'" style="flex:1;min-width:0">'+menu(x[0])+'</select></div></div>').join("")+
     '<div><label class="f" for="sBy">Needed by</label><input id="sBy" type="date"></div></div>'+
+    '<div class="crestbox" style="margin-top:12px"><label class="f">Crest</label>'+
+      '<div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">'+
+      '<div id="sCrestPrev" class="cprev" aria-label="Crest preview"></div>'+
+      '<div style="flex:1;min-width:240px">'+
+        '<select id="sCrestHow" style="width:100%"><option value="">No crest</option><option value="up">Upload a crest</option><option value="copy">Use the crest from an order</option></select>'+
+        '<div id="sCrestUp" hidden style="margin-top:8px"><label class="btn upl">Choose an image<input type="file" id="sCrestFile" accept="image/png,image/jpeg,image/svg+xml,image/webp,.heic,.heif"></label> <span class="note" id="sCrestName"></span>'+
+          '<div id="sCrestTune" hidden style="margin-top:8px"><label class="f" for="sCrestCut">How much prints <span class="note">(drag until the crest looks right)</span></label><input type="range" id="sCrestCut" min="0.1" max="0.9" step="0.02" value="0.5" style="width:100%">'+
+          '<label class="chk"><input type="checkbox" id="sCrestInv"> Light logo on a dark background (print the light parts)</label></div></div>'+
+        '<div id="sCrestCopy" hidden style="margin-top:8px"><select id="sCrestFrom" style="width:100%">'+ORDERS.filter(o=>(o.files||[]).some(f=>/^crest(_original)?\./.test(f))).map(o=>'<option value="'+esc(o.id)+'">'+esc((onum(o)?onum(o)+" · ":"")+club(o)+" · "+(o.order.club_name||""))+'</option>').join("")+'</select></div>'+
+        '<p class="note" style="margin:6px 0 0">The crest prints in one color, raised in the trim color. Gold in the preview means it prints.</p>'+
+      '</div></div></div>'+
     '<div style="margin-top:10px"><label class="f" for="sNotes">Notes</label><input id="sNotes" maxlength="1000"></div>'+
     '<div class="bacts"><button class="btn primary" id="sGo" type="button">Create spec order</button><button class="btn" id="sCancel" type="button">Cancel</button><span class="msg" id="sMsg"></span></div></div>';
   box.hidden=false; $("sLabel").focus();
   const mnt=()=>{ $("sMount").disabled=$("sSize").value==="wall"; if($("sSize").value==="wall") $("sMount").value="post"; }; mnt(); $("sSize").addEventListener("change",mnt);
   ["housing","accents","dial","numerals"].forEach(k=>{ const sw=()=>{ $("sW_"+k).style.background=hexOf($("sF_"+k).value)||"transparent"; }; sw(); $("sF_"+k).addEventListener("change",sw); });
   $("sCancel").addEventListener("click",()=>{ box.hidden=true; });
+  /* crest: trace an upload into the one-color print image (as the order site does), or copy one from an order */
+  const CR={};
+  const crestShow=()=>{
+    const how=$("sCrestHow").value, pv=$("sCrestPrev"), hou=hexOf($("sF_housing").value)||"#042F56", acc=hexOf($("sF_accents").value)||"#C2A458";
+    $("sCrestUp").hidden=how!=="up"; $("sCrestCopy").hidden=how!=="copy"; pv.style.background=hou; pv.style.borderColor=acc; pv.innerHTML="";
+    const tint=src=>{ const c=document.createElement("canvas"), i=new Image(); i.onload=()=>{ c.width=i.width; c.height=i.height; const x=c.getContext("2d"); x.drawImage(i,0,0); x.globalCompositeOperation="source-in"; x.fillStyle=acc; x.fillRect(0,0,c.width,c.height); };
+      i.onerror=()=>{ pv.textContent="(no print version)"; }; i.src=src; pv.appendChild(c); };
+    if(how==="copy"&&$("sCrestFrom").value) tint("/api/admin/file/"+encodeURIComponent($("sCrestFrom").value)+"/crest.png");
+    if(how==="up"&&CR.print) tint(CR.print);
+  };
+  const crestTrace=()=>{
+    const w=CR.w,h=CR.h,px=CR.px,cut=+$("sCrestCut").value,inv=$("sCrestInv").checked; let x0=w,y0=h,x1=-1,y1=-1; const m=new Uint8Array(w*h);
+    for(let i=0;i<w*h;i++){ const a=px[i*4+3]/255, l=(0.299*px[i*4]+0.587*px[i*4+1]+0.114*px[i*4+2])/255, v=inv?a*l:a*(1-l);
+      if(v>cut){ m[i]=1; const x=i%w,y=(i/w)|0; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; } }
+    if(x1<0){ CR.print=""; crestShow(); return; }
+    const cw=x1-x0+1, ch=y1-y0+1, c=document.createElement("canvas"); c.width=cw; c.height=ch; const cx=c.getContext("2d"), d=cx.createImageData(cw,ch);
+    for(let y=0;y<ch;y++) for(let x=0;x<cw;x++) if(m[(y0+y)*w+x0+x]) d.data[(y*cw+x)*4+3]=255;
+    cx.putImageData(d,0,0); CR.print=c.toDataURL("image/png"); crestShow();
+  };
+  $("sCrestHow").addEventListener("change",crestShow); $("sCrestFrom").addEventListener("change",crestShow);
+  ["housing","accents"].forEach(k=>$("sF_"+k).addEventListener("change",crestShow));
+  $("sCrestCut").addEventListener("input",crestTrace); $("sCrestInv").addEventListener("change",crestTrace);
+  $("sCrestFile").addEventListener("change",async e=>{
+    let f=e.target.files&&e.target.files[0]; if(!f) return; const fname=f.name; $("sCrestName").textContent="Reading…";
+    try{ if(isHeic(f)) f=await shrink(f,2000); }catch(err){ $("sCrestName").textContent=err.message; return; }
+    const rd=new FileReader(); rd.onload=()=>{ CR.original=rd.result; const im=new Image(); im.onload=()=>{
+      const M=512, k=M/Math.max(im.naturalWidth||M,im.naturalHeight||M), w=Math.max(1,Math.round((im.naturalWidth||M)*k)), h=Math.max(1,Math.round((im.naturalHeight||M)*k));
+      const c=document.createElement("canvas"); c.width=w; c.height=h; const x=c.getContext("2d"); x.imageSmoothingQuality="high"; x.drawImage(im,0,0,w,h);
+      CR.w=w; CR.h=h; CR.px=x.getImageData(0,0,w,h).data;
+      let edges=0,op=0,dark=0; for(let i=0;i<w*h;i++){ const xx=i%w,yy=(i/w)|0; if(xx&&yy&&xx<w-1&&yy<h-1) continue; edges++; const a=CR.px[i*4+3]; if(a>128){ op++; if((0.299*CR.px[i*4]+0.587*CR.px[i*4+1]+0.114*CR.px[i*4+2])<128) dark++; } }
+      $("sCrestInv").checked=op>edges*0.9&&dark>edges*0.6; $("sCrestCut").value="0.5"; $("sCrestTune").hidden=false;
+      $("sCrestName").textContent=fname; crestTrace(); };
+      im.onerror=()=>{ $("sCrestName").textContent="That image couldn't be read. Try a PNG or JPEG."; }; im.src=rd.result; };
+    rd.readAsDataURL(f);
+  });
+  crestShow();
   $("sGo").addEventListener("click",async()=>{
     $("sGo").disabled=true; $("sMsg").textContent="Creating…";
     try{
       const id=await createOrder({spec:true,label:$("sLabel").value.trim(),size:$("sSize").value,mount:$("sMount").value,quantity:+$("sQty").value||1,
         club_name:$("sName").value.trim(),dial_text:$("sDial").value.trim(),lower_line:$("sLower").value.trim(),needed_by:$("sBy").value,notes:$("sNotes").value.trim(),
-        filaments:{housing:$("sF_housing").value,accents:$("sF_accents").value,dial:$("sF_dial").value,numerals:$("sF_numerals").value}});
+        filaments:{housing:$("sF_housing").value,accents:$("sF_accents").value,dial:$("sF_dial").value,numerals:$("sF_numerals").value},
+        ...($("sCrestHow").value==="up"&&CR.print?{crest:{print:CR.print,original:CR.original||""}}:{}),
+        ...($("sCrestHow").value==="copy"&&$("sCrestFrom").value?{crestFrom:$("sCrestFrom").value}:{})});
       box.hidden=true; await openNew(id);
     }catch(e){ $("sMsg").textContent="Not created: "+e.message; $("sGo").disabled=false; }
   });
