@@ -571,6 +571,7 @@ table.inv button.lnk{appearance:none;border:0;background:none;padding:0;font:600
       <button class="btn" id="dClose" type="button">← Orders</button>
       <h2 id="dTitle">Order</h2>
       <span id="dPill"></span>
+      <button class="btn" id="dEditSpec" type="button" hidden>Edit design</button>
       <button class="btn" id="dDup" type="button">Duplicate</button>
     </div>
     <div class="pbody" id="dBody"></div>
@@ -863,6 +864,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("sheet").hidden
 
 function renderOrder(){
   const o=CUR.o, a=CUR.admin, od=o.order, cu=od.customer||{}, fl=od.filaments||{};
+  $("dEditSpec").hidden=!isSpec(o);
   const q=qty(o), c=costPer(size(o)), cst=c.total*q, pr=+a.price||0, sh=+a.ship||0, p=pr+sh, pd=(a.payments||[]).reduce((s,x)=>s+(+x.amount||0),0);
   $("dTitle").textContent=club(o);
   $("dPill").innerHTML=(onum(o)?'<span class="pill onum">'+esc(onum(o))+'</span> ':'')+'<span class="pill '+esc(a.status||"new")+'">'+SLABEL[a.status||"new"]+'</span>'+
@@ -1150,6 +1152,11 @@ async function openNew(id){
   try{ if(location.hash.startsWith("#order-")) history.replaceState(null,"",location.pathname+location.search); }catch(e){}
   openOrder(id);
 }
+$("dEditSpec").addEventListener("click",()=>{
+  if(!CUR) return; const o=CUR.o;
+  const go=()=>{ closeOrder(); show("orders"); specForm(o); };
+  if(DIRTY) ORDER_AUTO.flush().then(go); else go();
+});
 $("dDup").addEventListener("click",()=>{
   if(!CUR) return;
   if($("dupCard")){ $("dupCard").remove(); return; }
@@ -1173,11 +1180,13 @@ $("dDup").addEventListener("click",()=>{
   });
 });
 // a spec order from scratch (no crest); to reuse a club's crest, duplicate that order as spec instead
-$("newSpec").addEventListener("click",()=>{
-  const box=$("specForm");
-  if(!box.hidden){ box.hidden=true; return; }
+$("newSpec").addEventListener("click",()=>{ const box=$("specForm"); if(!box.hidden&&!box.dataset.edit){ box.hidden=true; return; } specForm(null); });
+/* the spec order form: new (ed=null), or editing an existing spec order's design */
+function specForm(ed){
+  const box=$("specForm"); box.dataset.edit=ed?ed.id:"";
+  const eo=ed?ed.order:null, ec=(eo&&eo.customer)||{};
   const last=ORDERS.find(o=>o.order.filaments&&o.order.filaments.housing)||{order:{filaments:{}}};
-  const f=last.order.filaments||{};
+  const f=(eo&&eo.filaments)||last.order.filaments||{};
   // color menus: the standard colors first, then every filament the order site offers (same list)
   const SLOTK={housing:"body",accents:"accent",dial:"dial",numerals:"numeral"};
   const PAL=window.CC_PALETTE||[], STDC=window.CC_STD||{};
@@ -1192,7 +1201,8 @@ $("newSpec").addEventListener("click",()=>{
       PAL.map(g=>'<optgroup label="'+esc(g[0])+' (custom)">'+g[1].map(c=>{ const v=g[0]+" "+c[0]+" "+c[1];
         return '<option value="'+esc(v)+'"'+(v===cur&&!std.some(x=>x[0]===v)?' selected':'')+'>'+esc(c[0])+'</option>'; }).join("")+'</optgroup>').join("");
   };
-  box.innerHTML='<div class="newcard"><h2>New spec order</h2><p class="note" style="margin:0 0 10px">Clocks built for stock or display, with no customer yet. To reuse a club’s crest, open that club’s order and choose <b>Duplicate</b> → Spec order instead.</p>'+
+  const hasCrest=ed&&eo.crest&&(ed.files||[]).some(n=>/^crest/.test(n));
+  box.innerHTML='<div class="newcard"><h2>'+(ed?'Change spec order '+esc(onum(ed)||""):'New spec order')+'</h2><p class="note" style="margin:0 0 10px">'+(ed?'Changes the design, quantity and notes. Print files already made for it need generating again.':'Clocks built for stock or display, with no customer yet. Add a crest below, or open a club’s order and choose <b>Duplicate</b> → Spec order.')+'</p>'+
     '<div class="grid3"><div><label class="f" for="sLabel">What it’s for</label><input id="sLabel" maxlength="120" placeholder="Pro shop display, show stock…"></div>'+
     '<div><label class="f" for="sSize">Size</label><select id="sSize">'+Object.keys(SIZEL).map(k=>'<option value="'+k+'">'+esc(SIZEL[k])+'</option>').join("")+'</select></div>'+
     '<div><label class="f" for="sMount">Stand</label><select id="sMount"><option value="post">Full post</option><option value="desk">Desk</option></select></div>'+
@@ -1208,7 +1218,7 @@ $("newSpec").addEventListener("click",()=>{
       '<div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">'+
       '<div id="sCrestPrev" class="cprev" aria-label="Crest preview"></div>'+
       '<div style="flex:1;min-width:240px">'+
-        '<select id="sCrestHow" style="width:100%"><option value="">No crest</option><option value="up">Upload a crest</option><option value="copy">Use the crest from an order</option></select>'+
+        '<select id="sCrestHow" style="width:100%">'+(hasCrest?'<option value="keep" selected>Keep the current crest</option>':'')+'<option value="">No crest</option><option value="up">Upload a crest</option><option value="copy">Use the crest from an order</option></select>'+
         '<div id="sCrestUp" hidden style="margin-top:8px"><label class="btn upl">Choose an image<input type="file" id="sCrestFile" accept="image/png,image/jpeg,image/svg+xml,image/webp,.heic,.heif"></label> <span class="note" id="sCrestName"></span>'+
           '<div id="sCrestTune" hidden style="margin-top:8px"><label class="f" for="sCrestCut">How much prints <span class="note">(drag until the crest looks right)</span></label><input type="range" id="sCrestCut" min="0.1" max="0.9" step="0.02" value="0.5" style="width:100%">'+
           '<label class="chk"><input type="checkbox" id="sCrestInv"> Light logo on a dark background (print the light parts)</label></div></div>'+
@@ -1230,6 +1240,7 @@ $("newSpec").addEventListener("click",()=>{
       i.onerror=()=>{ pv.textContent="(no print version)"; }; i.src=src; pv.appendChild(c); };
     if(how==="copy"&&$("sCrestFrom").value) tint("/api/admin/file/"+encodeURIComponent($("sCrestFrom").value)+"/crest.png");
     if(how==="up"&&CR.print) tint(CR.print);
+    if(how==="keep"&&ed) tint("/api/admin/file/"+encodeURIComponent(ed.id)+"/"+encodeURIComponent(eo.crest));
   };
   const crestTrace=()=>{
     const w=CR.w,h=CR.h,px=CR.px,cut=+$("sCrestCut").value,inv=$("sCrestInv").checked; let x0=w,y0=h,x1=-1,y1=-1; const m=new Uint8Array(w*h);
@@ -1256,19 +1267,29 @@ $("newSpec").addEventListener("click",()=>{
       im.onerror=()=>{ $("sCrestName").textContent="That image couldn't be read. Try a PNG or JPEG."; }; im.src=rd.result; };
     rd.readAsDataURL(f);
   });
+  if(ed){   // fill in the order as it is
+    $("sLabel").value=ec.club||""; $("sSize").value=eo.size||"516"; $("sMount").value=eo.mount==="desk"?"desk":"post"; mnt();
+    $("sQty").value=ec.quantity||1; $("sName").value=eo.club_name||""; $("sDial").value=eo.dial_text||""; $("sLower").value=eo.lower_line||"";
+    $("sBy").value=ec.needed_by||""; $("sNotes").value=ec.notes||""; $("sGo").textContent="Save changes";
+  }
   crestShow();
   $("sGo").addEventListener("click",async()=>{
-    $("sGo").disabled=true; $("sMsg").textContent="Creating…";
-    try{
-      const id=await createOrder({spec:true,label:$("sLabel").value.trim(),size:$("sSize").value,mount:$("sMount").value,quantity:+$("sQty").value||1,
+    $("sGo").disabled=true; $("sMsg").textContent=ed?"Saving…":"Creating…";
+    const how=$("sCrestHow").value;
+    const body={spec:true,label:$("sLabel").value.trim(),size:$("sSize").value,mount:$("sMount").value,quantity:+$("sQty").value||1,
         club_name:$("sName").value.trim(),dial_text:$("sDial").value.trim(),lower_line:$("sLower").value.trim(),needed_by:$("sBy").value,notes:$("sNotes").value.trim(),
         filaments:{housing:$("sF_housing").value,accents:$("sF_accents").value,dial:$("sF_dial").value,numerals:$("sF_numerals").value},
-        ...($("sCrestHow").value==="up"&&CR.print?{crest:{print:CR.print,original:CR.original||""}}:{}),
-        ...($("sCrestHow").value==="copy"&&$("sCrestFrom").value?{crestFrom:$("sCrestFrom").value}:{})});
-      box.hidden=true; await openNew(id);
-    }catch(e){ $("sMsg").textContent="Not created: "+e.message; $("sGo").disabled=false; }
+        ...(how==="up"&&CR.print?{crest:{print:CR.print,original:CR.original||""}}:{}),
+        ...(how==="copy"&&$("sCrestFrom").value?{crestFrom:$("sCrestFrom").value}:{}),
+        ...(ed&&how===""?{crestKeep:false}:{})};
+    try{
+      if(ed){ await api("orders/"+encodeURIComponent(ed.id)+"/design",{method:"PUT",body:JSON.stringify(body)}); box.hidden=true; box.dataset.edit=""; await openNew(ed.id); }
+      else { const id=await createOrder(body); box.hidden=true; await openNew(id); }
+    }catch(e){ $("sMsg").textContent=(ed?"Not saved: ":"Not created: ")+e.message; $("sGo").disabled=false; }
   });
-});
+  $("sCancel").addEventListener("click",()=>{ box.dataset.edit=""; },{once:true});
+  if(ed){ box.scrollIntoView({behavior:"smooth",block:"start"}); }
+}
 
 /* ---------- purchases ---------- */
 let PENDING=[], EDIT=null, BDIRTY=false, bYear=String(new Date().getFullYear()), bFilt="all", bQuery="";

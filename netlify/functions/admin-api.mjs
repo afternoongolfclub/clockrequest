@@ -366,6 +366,55 @@ function shopBrief(order, id, why) {
   ].join('\n');
 }
 
+// a spec order's crest: uploaded in the admin (the one-color print version plus the original), or copied from an order
+async function crestFrom(b) {
+  const DATA = /^data:image\/(png|jpeg|svg\+xml|webp);base64,([A-Za-z0-9+/=]+)$/;
+  const up = b.crest || {};
+  const pm = DATA.exec(String(up.print || '')), om = DATA.exec(String(up.original || ''));
+  if (pm && pm[1] === 'png') {
+    const pb = Buffer.from(pm[2], 'base64');
+    if (pb.length > 4e6) throw Object.assign(new Error('That crest is too big'), { status: 413 });
+    const files = [['crest.png', pb]];
+    if (om) { const ob = Buffer.from(om[2], 'base64'); const ext = { png: 'png', jpeg: 'jpg', 'svg+xml': 'svg', webp: 'webp' }[om[1]];
+      if (ob.length <= 8e6) files.push([`crest_original.${ext}`, ob]); }
+    return { files, crest: 'crest.png' };
+  }
+  if (b.crestFrom && ID.test(b.crestFrom)) {
+    const files = [];
+    const listing = await gh(`contents/requests/${b.crestFrom}?ref=${BRANCH}`);
+    if (listing.ok) for (const f of await listing.json()) {
+      if (f.type !== 'file' || !FILE.test(f.name)) continue;
+      const r = await gh(`contents/requests/${b.crestFrom}/${f.name}?ref=${BRANCH}`, { headers: { Accept: 'application/vnd.github.raw' } });
+      if (r.ok) files.push([f.name, Buffer.from(await r.arrayBuffer())]);
+    }
+    if (files.length) return { files, crest: files.some(([n]) => n === 'crest.png') ? 'crest.png' : files[0][0] };
+  }
+  return null;
+}
+
+// change a spec order's design after it's made: what it's for, size, stand, quantity, lettering, colors, crest
+async function editSpec(req, id, b) {
+  const dir = `requests/${id}`;
+  const { data: o } = await readJSON(`${dir}/order.json`);
+  if (!o) throw Object.assign(new Error('No such order'), { status: 404 });
+  if (!o.spec) throw Object.assign(new Error('Only spec orders can be changed here'), { status: 400 });
+  const f = b.filaments || {};
+  const fil = { housing: str(f.housing, 80), accents: str(f.accents, 80), dial: str(f.dial, 80), numerals: str(f.numerals, 80) };
+  const size = SIZES.includes(String(b.size)) ? String(b.size) : o.size;
+  const next = { ...o, size, club_name: str(b.club_name, 40).toUpperCase(), dial_text: str(b.dial_text, 24), lower_line: str(b.lower_line, 30), filaments: fil,
+    customer: { ...(o.customer || {}), club: str(b.label, 120).trim() || (o.customer || {}).club || 'Spec stock',
+      quantity: String(Math.max(1, Math.min(500, parseInt(b.quantity, 10) || 1))), needed_by: /^\d{4}-\d{2}-\d{2}$/.test(b.needed_by || '') ? b.needed_by : '', notes: str(b.notes, 1000) } };
+  delete next.mount; if (b.mount === 'desk' && size !== 'wall') next.mount = 'desk';
+  const ams = [hex(fil.housing), hex(fil.accents), hex(fil.dial), hex(fil.numerals)];
+  if (ams.every(Boolean)) next.ams = ams; else delete next.ams;
+  if (b.crestKeep === false) next.crest = '';                 // "No crest"
+  const got = await crestFrom(b);
+  if (got) { for (const [name, buf] of got.files) await putFile(`${dir}/${name}`, buf, `${id}: crest ${b.crestFrom ? 'from ' + b.crestFrom : 'uploaded'}`); next.crest = got.crest; }
+  await putFile(`${dir}/order.json`, Buffer.from(JSON.stringify(next, null, 1) + '\n'), `Spec order ${id}: design changed`);
+  await putFile(`${dir}/brief.txt`, Buffer.from(shopBrief(next, id, 'Spec order made in the shop admin (no customer yet); design changed in the admin.')), `${id}: brief`);
+  return next;
+}
+
 async function createOrder(req, b) {
   const id = newId(req);
   const dir = `requests/${id}`;
@@ -405,25 +454,8 @@ async function createOrder(req, b) {
     };
     const ams = [hex(fil.housing), hex(fil.accents), hex(fil.dial), hex(fil.numerals)];
     if (ams.every(Boolean)) order.ams = ams;          // otherwise the pipeline's default colors
-    // the crest: uploaded here (the one-color print version plus the original), or copied from an order
-    const DATA = /^data:image\/(png|jpeg|svg\+xml|webp);base64,([A-Za-z0-9+/=]+)$/;
-    const up = b.crest || {};
-    const pm = DATA.exec(String(up.print || '')), om = DATA.exec(String(up.original || ''));
-    if (pm && pm[1] === 'png') {
-      const pb = Buffer.from(pm[2], 'base64');
-      if (pb.length > 4e6) throw Object.assign(new Error('That crest is too big'), { status: 413 });
-      crestFiles.push(['crest.png', pb]); order.crest = 'crest.png';
-      if (om) { const ob = Buffer.from(om[2], 'base64'); const ext = { png: 'png', jpeg: 'jpg', 'svg+xml': 'svg', webp: 'webp' }[om[1]];
-        if (ob.length <= 8e6) crestFiles.push([`crest_original.${ext}`, ob]); }
-    } else if (b.crestFrom && ID.test(b.crestFrom)) {
-      const listing = await gh(`contents/requests/${b.crestFrom}?ref=${BRANCH}`);
-      if (listing.ok) for (const f of await listing.json()) {
-        if (f.type !== 'file' || !FILE.test(f.name)) continue;
-        const r = await gh(`contents/requests/${b.crestFrom}/${f.name}?ref=${BRANCH}`, { headers: { Accept: 'application/vnd.github.raw' } });
-        if (r.ok) crestFiles.push([f.name, Buffer.from(await r.arrayBuffer())]);
-      }
-      order.crest = crestFiles.some(([n]) => n === 'crest.png') ? 'crest.png' : (crestFiles[0] || [''])[0];
-    }
+    const got = await crestFrom(b);
+    if (got) { crestFiles = got.files; order.crest = got.crest; }
     why = 'Spec order made in the shop admin (no customer yet).';
   }
   if (spec) order.spec = true;
@@ -559,6 +591,10 @@ export default async (req) => {
       return serveFile(await r.arrayBuffer(), parts[1]);
     }
     // photos of the finished clock
+    if (parts[0] === 'orders' && ID.test(parts[1] || '') && parts[2] === 'design' && parts.length === 3 && req.method === 'PUT') {
+      const order = await editSpec(req, parts[1], await req.json());
+      return json({ ok: true, order });
+    }
     if (parts[0] === 'orders' && parts[2] === 'photos' && ID.test(parts[1] || '')) {
       const id = parts[1];
       if (parts.length === 3 && req.method === 'POST') {
