@@ -303,6 +303,10 @@ body.asm-open{overflow:hidden}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .clubbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#F6F1E2;border:1px solid #E7DDBF;border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:14px;color:#3E4A43}
 .clubbar b{color:#1C2620}.clubbar a{color:#1E4A3A;font-weight:600}
+/* preview-only mode (/?embed=preview): the shop admin shows its spec orders with this */
+body.embed{background:transparent}
+body.embed .top,body.embed .oooNote,body.embed .panes>.sheet,body.embed .foot,body.embed #howTo,body.embed .chips,body.embed .clubbar,body.embed #pMount,body.embed #topnav{display:none!important}
+body.embed .wrap{padding:0;max-width:none}body.embed .panes{display:block}body.embed .stagecol{position:static}
 </style>
 
 <div class="wrap">
@@ -1617,6 +1621,33 @@ $("costSave").addEventListener("click",async function(){
 /* ---------- go ---------- */
 buildStyles(); buildLayouts(); buildFields(); buildSlots(); renumber(); render();
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(render);
+
+/* ---------- preview-only mode: /?embed=preview, driven by postMessage from the shop admin (same site) ----------
+   message {type:"cc-preview", size, mount, club_name, dial_text, lower_line, filaments:{housing,accents,dial,numerals}, crest: url or data: url or ""} */
+(function(){
+  if(new URLSearchParams(location.search).get("embed")!=="preview") return;
+  document.body.classList.add("embed");
+  var BY={"516":"post516","440":"post440","363":"post363","wall":"wallclock"}, lastCrest=null;
+  function fil(txt){ txt=String(txt||"").trim(); for(var i=0;i<PALETTE.length;i++) for(var j=0;j<PALETTE[i][1].length;j++){ var c=PALETTE[i][1][j];
+    if(txt===PALETTE[i][0]+" "+c[0]+" "+c[1]) return {series:PALETTE[i][0],name:c[0],hex:c[1]}; } return null; }
+  window.addEventListener("message",function(e){
+    if(e.origin!==location.origin) return; var m=e.data||{}; if(m.type!=="cc-preview") return;
+    if(BY[m.size]) S.style=BY[m.size];
+    S.mount=(m.mount==="desk"&&m.size!=="wall")?"desk":"post";
+    if(m.size==="wall"){ S.layout="single"; S.year=m.dial_text||""; }
+    S.topA=m.club_name||""; S.bottom=m.lower_line||""; S.dial=m.dial_text||"";
+    var f=m.filaments||{}, map={body:f.housing,accent:f.accents,dial:f.dial,numeral:f.numerals};
+    Object.keys(map).forEach(function(k){ var x=fil(map[k]); if(x) S.fil[k]=x; });
+    $("layoutCard").hidden=isPost();
+    buildStyles(); buildLayouts(); buildFields(); buildSlots(); renumber(); render();
+    var cr=m.crest||"";
+    if(cr!==lastCrest){ lastCrest=cr;
+      if(!cr){ $("logoClear").click(); }
+      else fetch(cr,{credentials:"same-origin"}).then(function(r){ if(!r.ok) throw 0; return r.blob(); }).then(function(b){
+        if(lastCrest!==cr) return; acceptFile(new File([b],"crest.png",{type:b.type||"image/png"})); }).catch(function(){}); }
+  });
+  try{ parent.postMessage({type:"cc-preview-ready"},location.origin); }catch(e){}
+})();
 
 /* ---------- ordering from a club's own page: /?club=<slug>&design=<id> ----------
    The club's saved design (lettering, colors, crest) and contact details are filled in,

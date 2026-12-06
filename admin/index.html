@@ -106,6 +106,9 @@ label.f{display:block;font-size:12px;font-weight:600;color:var(--ink-2);margin:0
 .seg2 button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
 .chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:10px 0 2px}
 .chk input{width:18px;height:18px;margin:0}
+.specprev{margin-top:12px;border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:#fff}
+.specprev summary{cursor:pointer;padding:8px 12px;font-weight:600;font-size:13px;color:var(--ink-2)}
+.specprev iframe{display:block;width:100%;height:620px;border:0;border-top:1px solid var(--rule-soft)}
 .cprev{width:96px;height:96px;border-radius:50%;border:5px solid #C2A458;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden;font-size:11px;color:#fff;text-align:center}
 .cprev img,.cprev canvas{max-width:66%;max-height:66%;display:block}
 .newcard{background:var(--surface);border:1px solid var(--brass);border-radius:12px;padding:14px 16px;margin-bottom:12px}
@@ -1226,6 +1229,7 @@ function specForm(ed){
         '<p class="note" style="margin:6px 0 0">The crest prints in one color, raised in the trim color. Gold in the preview means it prints.</p>'+
       '</div></div></div>'+
     '<div style="margin-top:10px"><label class="f" for="sNotes">Notes</label><input id="sNotes" maxlength="1000"></div>'+
+    '<details class="specprev" id="sPrevWrap" open><summary>Preview</summary><iframe id="sPrev" title="Preview of this clock" src="/?embed=preview" loading="lazy"></iframe></details>'+
     '<div class="bacts"><button class="btn primary" id="sGo" type="button">Create spec order</button><button class="btn" id="sCancel" type="button">Cancel</button><span class="msg" id="sMsg"></span></div></div>';
   box.hidden=false; $("sLabel").focus();
   const mnt=()=>{ $("sMount").disabled=$("sSize").value==="wall"; if($("sSize").value==="wall") $("sMount").value="post"; }; mnt(); $("sSize").addEventListener("change",mnt);
@@ -1235,6 +1239,7 @@ function specForm(ed){
   const CR={};
   const crestShow=()=>{
     const how=$("sCrestHow").value, pv=$("sCrestPrev"), hou=hexOf($("sF_housing").value)||"#042F56", acc=hexOf($("sF_accents").value)||"#C2A458";
+    if(window.__ccPrevSoon) window.__ccPrevSoon();
     $("sCrestUp").hidden=how!=="up"; $("sCrestCopy").hidden=how!=="copy"; pv.style.background=hou; pv.style.borderColor=acc; pv.innerHTML="";
     const tint=src=>{ const c=document.createElement("canvas"), i=new Image(); i.onload=()=>{ c.width=i.width; c.height=i.height; const x=c.getContext("2d"); x.drawImage(i,0,0); x.globalCompositeOperation="source-in"; x.fillStyle=acc; x.fillRect(0,0,c.width,c.height); };
       i.onerror=()=>{ pv.textContent="(no print version)"; }; i.src=src; pv.appendChild(c); };
@@ -1273,6 +1278,18 @@ function specForm(ed){
     $("sBy").value=ec.needed_by||""; $("sNotes").value=ec.notes||""; $("sGo").textContent="Save changes";
   }
   crestShow();
+  /* live preview: the order site's own renderer in preview-only mode, sent the form's values */
+  const prevMsg=()=>{ const fr=$("sPrev"); if(!fr||!fr.contentWindow) return; const how=$("sCrestHow").value;
+    fr.contentWindow.postMessage({type:"cc-preview",size:$("sSize").value,mount:$("sMount").value,club_name:$("sName").value.trim().toUpperCase(),dial_text:$("sDial").value.trim(),
+      lower_line:$("sLower").value.trim().toUpperCase(),filaments:{housing:$("sF_housing").value,accents:$("sF_accents").value,dial:$("sF_dial").value,numerals:$("sF_numerals").value},
+      crest:how==="up"?(CR.print||""):how==="copy"&&$("sCrestFrom").value?"/api/admin/file/"+encodeURIComponent($("sCrestFrom").value)+"/crest.png":how==="keep"&&ed?"/api/admin/file/"+encodeURIComponent(ed.id)+"/"+encodeURIComponent(eo.crest):""},location.origin); };
+  let pT=null; const prevSoon=()=>{ clearTimeout(pT); pT=setTimeout(prevMsg,250); };
+  window.removeEventListener("message",window.__ccPrevReady||(()=>{}));
+  window.__ccPrevReady=e=>{ if(e.origin===location.origin&&e.data&&e.data.type==="cc-preview-ready") prevMsg(); };
+  window.addEventListener("message",window.__ccPrevReady);
+  $("sPrev").addEventListener("load",()=>setTimeout(prevMsg,400));
+  box.addEventListener("input",prevSoon); box.addEventListener("change",prevSoon);
+  window.__ccPrevSoon=prevSoon;
   $("sGo").addEventListener("click",async()=>{
     $("sGo").disabled=true; $("sMsg").textContent=ed?"Saving…":"Creating…";
     const how=$("sCrestHow").value;
