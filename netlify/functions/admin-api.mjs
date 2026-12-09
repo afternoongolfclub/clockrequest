@@ -48,7 +48,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { openMail, mailConfigured, mailFrom, EMAIL } from '../lib/mail.mjs';
-import { getSettings, cleanSettings, cleanLines, totals, makeDoc, SETTINGS_PATH, SLUG, clubHash, designFromOrder, saveSheet, deleteSheet, SHEETS_PATH,
+import { shopBrief, getSettings, cleanSettings, cleanLines, totals, makeDoc, SETTINGS_PATH, SLUG, clubHash, designFromOrder, saveSheet, deleteSheet, SHEETS_PATH,
   TEAM_PATH, LOCATIONS_PATH, REP_ID, repHash, getTeam, getLocations } from '../lib/shop.mjs';
 
 
@@ -65,8 +65,6 @@ const MAX_UPLOAD = 4.5 * 1024 * 1024;
 const rand4 = () => Math.random().toString(36).slice(2, 6).padEnd(4, '0');
 
 const SIZES = ['516', '440', '363', 'wall'];
-const SIZE_LABEL = { 516: 'Post clock · 516 mm (20.3 in)', 440: 'Post clock · 440 mm (17.3 in)', 363: 'Post clock · 363 mm (14.3 in)',
-  wall: 'Wall clock · 229 mm (9.0 in)' };
 const PRICING = ['wholesale', 'retail', 'custom', 'none'];
 
 const COUNTER = 'config/counter.json';
@@ -250,7 +248,12 @@ function invoiceVars(order, admin, doc, settings, origin) {
     due: doc.dueDate || '', business: settings.business?.name || 'Club Clocks', owner: settings.business?.owner || '',
   };
 }
-const markInvoice = (a, no, change) => ({ ...a, invoices: (a.invoices || []).map((d) => (d.no === no ? change(d) : d)), updatedAt: new Date().toISOString() });
+// every send (emailed, or marked sent by hand) also makes a draft invoice live for the customer
+const markInvoice = (a, no, change) => ({ ...a, invoices: (a.invoices || []).map((d) => {
+  if (d.no !== no) return d;
+  const x = change(d);
+  return x.status === 'draft' ? { ...x, status: 'sent', sentAt: new Date().toISOString() } : x;
+}), updatedAt: new Date().toISOString() });
 
 async function sendInvoices(b, origin) {
   const items = invItems(b, MAX_SEND);
@@ -336,35 +339,6 @@ function newId(req) {
   return `${stamp}-${rand4()}`;
 }
 
-function shopBrief(order, id, why) {
-  const c = order.customer || {}, f = order.filaments || {};
-  const json = { size: order.size, ...(order.mount === 'desk' ? { mount: 'desk' } : {}), club_name: order.club_name, dial_text: order.dial_text || '', lower_line: order.lower_line || '',
-    crest: order.crest || '', ams: order.ams || [], printer: order.printer || 'p1s' };
-  return [
-    'Build the print files for this custom post clock order.', '',
-    `REQUEST ${id}${order.order_number ? ` · ORDER ${order.order_number}` : ''}`,
-    `- ${why}`,
-    `- Filed in the private repo afternoongolfclub/clock-pipeline at requests/${id}/ (order.json${order.crest ? ', crest' : ''}, this brief).`,
-    `- Run: python3 order_build.py requests/${id}/order.json`, '',
-    'ORDER',
-    `- ${order.spec ? 'Spec order (no customer yet)' : 'Club'}: ${c.club || '–'}`,
-    ...(c.contact ? [`- Contact: ${c.contact}`] : []), ...(c.email ? [`- Email: ${c.email}`] : []),
-    `- Quantity: ${c.quantity || 1}`, ...(c.needed_by ? [`- Needed by: ${c.needed_by}`] : []), ...(c.notes ? [`- Notes: ${c.notes}`] : []), '',
-    'CLOCK', `- ${SIZE_LABEL[order.size] || order.size}`, '',
-    'LETTERING (raised gold relief in the accent filament)',
-    `- Arched over the dial: ${order.club_name || '(none)'}`,
-    `- On the dial, under the XII: ${order.dial_text || '(none)'}`,
-    `- Under the dial: ${order.lower_line || '(none)'}`, '',
-    'CREST', order.crest ? `- requests/${id}/${order.crest}` : '- None', '',
-    'FILAMENT (one per AMS slot)',
-    `- Dial: ${f.dial || '–'}`, `- Housing: ${f.housing || '–'}`, `- Accents: ${f.accents || '–'}`, `- Numerals: ${f.numerals || '–'}`, '',
-    `ORDER JSON (same as requests/${id}/order.json)`, JSON.stringify(json), '',
-    'DELIVER',
-    '- Use the post clock pipeline (order_build.py): it writes Bambu Studio 3MF plates for the P1S with AMS, colors in slots 1-4.',
-    "- If it stops on a lettering warning, tell me the cap heights rather than shortening the wording yourself.",
-    '- Flag anything that will not print cleanly at a 0.4 mm (0.016 in) nozzle before I slice it.',
-  ].join('\n');
-}
 
 // a spec order's crest: uploaded in the admin (the one-color print version plus the original), or copied from an order
 async function crestFrom(b) {
@@ -538,7 +512,8 @@ export default async (req) => {
         ]);
         if (!order) return json({ error: 'No such order' }, 404);
         const br = await gh(`contents/requests/${id}/brief.txt?ref=${BRANCH}`, { headers: { Accept: 'application/vnd.github.raw' } });
-        return json({ id, order, admin, brief: br.ok ? await br.text() : '' });
+        return json({ id, order, admin, brief: br.ok ? await br.text()
+          : shopBrief({ ...order, order_number: (admin && admin.number) || '' }, id, order.source === 'member' ? `Member order through ${(order.customer || {}).club || 'a club'}'s page${order.member && order.member.custom ? '; CUSTOM REQUEST: ' + order.member.custom : ''}.` : 'Made from order.json (no brief was filed with this order).') });
       }
       if (req.method === 'PUT') {
         const { data: order } = await readJSON(`requests/${id}/order.json`);
@@ -648,6 +623,16 @@ export default async (req) => {
         const fix = (l) => (l || []).map((d) => (d.no === no && d.status !== 'accepted' ? { ...d, status: 'withdrawn' } : d));
         return { ...a, quotes: fix(a.quotes), invoices: fix(a.invoices), updatedAt: new Date().toISOString() };
       }, `Withdrew ${no}`);
+      return json({ ok: true, admin });
+    }
+    // Send on a draft invoice (one made automatically for an approved order): it goes live on the club's page,
+    // the sales page and its link. Emailing it from the Invoices tab does the same.
+    if (parts[0] === 'orders' && ID.test(parts[1] || '') && parts[2] === 'docs' && parts[4] === 'send' && parts.length === 5 && req.method === 'POST') {
+      const no = parts[3];
+      const admin = await updateJSON(`requests/${parts[1]}/admin.json`, (a) => {
+        if (!a || !(a.invoices || []).some((d) => d.no === no && d.status === 'draft')) throw Object.assign(new Error('No draft invoice ' + no), { status: 404 });
+        return markInvoice(a, no, (d) => d);
+      }, `Sent ${no}`);
       return json({ ok: true, admin });
     }
     if (parts[0] === 'invoices' && parts[1] === 'mail' && parts.length === 2 && req.method === 'GET') {

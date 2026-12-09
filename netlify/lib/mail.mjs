@@ -95,3 +95,11 @@ export async function openMail() {
     },
   };
 }
+
+/** A note to the shop's own inbox (the GMAIL_USER address), e.g. a new order. Does nothing if email isn't set up. */
+export async function notifyShop(subject, text) {
+  if (!mailConfigured()) { console.log(`email not set up; not sent: ${subject}`); return false; }
+  const mail = await openMail();
+  try { await mail.send({ to: mailFrom(), subject, text, fromName: 'Club Clocks orders' }); } finally { await mail.close().catch(() => {}); }
+  return true;
+}

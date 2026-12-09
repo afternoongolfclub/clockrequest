@@ -14,7 +14,8 @@
  *
  * Everything but login needs the cookie. Clubs are set up in the shop admin (Clubs tab).
  */
-import { updateJSON, num, readJSON, gh, BRANCH, readClub, hasClubCookie, clubHash, clubCookie, clubFormKey, clubPrices, getSettings, activeOoo, str } from '../lib/shop.mjs';
+import { shopBrief, updateJSON, num, readJSON, gh, BRANCH, readClub, hasClubCookie, clubHash, clubCookie, clubFormKey, clubPrices, getSettings, activeOoo, str } from '../lib/shop.mjs';
+import { notifyShop } from '../lib/mail.mjs';
 
 export const config = { path: ['/api/club/*'] };
 async function putFile(path, buf, message) {
@@ -84,6 +85,14 @@ async function memberOrder({ req, club, slug, r, d, deskOn, sizes, b, via, photo
     notes: `Member order ${via === 'paper' ? "on a paper form, entered by " + club.name + (photo ? ' (photo of the form attached)' : '') : "through " + club.name + "'s page"}: ${who}. Pays the club ${'$'}${order.retail.total} retail.${custom ? ' CUSTOM REQUEST: ' + customReq + ' (confirm with the club before building).' : ''}${member.note ? ' Note: ' + member.note : ''}`,
     history: [{ at: now, status: 'new' }], updatedAt: now, ...(club.rep ? { rep: club.rep } : {}) }), `Order ${number}: ${id}`);
   await updateJSON(`clubs/${slug}.json`, (c) => ({ ...c, orders: [...(c.orders || []), id].slice(-500) }), `Club ${slug}: member order ${id}`);
+  // the build brief (Copy build brief on the order) and an email to the shop; neither may fail the order
+  const brief = shopBrief({ ...order, order_number: number }, id, `Member order ${via === 'paper' ? 'on a paper form entered by' : 'through'} ${club.name}${via === 'paper' ? '' : "'s page"}: ${who}.${custom ? ' CUSTOM REQUEST: ' + customReq + ' (confirm with the club before building).' : ''}`);
+  await putFile(`requests/${id}/brief.txt`, Buffer.from(brief), `${id}: brief`).catch((e) => console.error(`brief for ${id}: ${e.message}`));
+  await notifyShop(`New order ${number}: ${club.name} member${custom ? ' (CUSTOM)' : ''}`, [
+    `${number} came in ${via === 'paper' ? `on a paper form entered by ${club.name}` : `through ${club.name}'s page`}.`,
+    `Member: ${who}`, `Clock: ${size}${desk ? ' on the desk stand' : ''} × ${qty} · pays the club $${order.retail.total} retail`,
+    ...(member.note ? [`Note: ${member.note}`] : []), `Open it in the admin: https://clocks.afternoongolfclub.com/admin/`, '', '----- BUILD BRIEF -----', brief,
+  ].join('\n')).catch((e) => console.error(`new-order email for ${id}: ${e.message}`));
   return { number, id };
 }
 

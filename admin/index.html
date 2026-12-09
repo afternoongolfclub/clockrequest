@@ -93,6 +93,7 @@ label.f{display:block;font-size:12px;font-weight:600;color:var(--ink-2);margin:0
 .dstat{font:600 11.5px var(--ui);padding:3px 8px;border-radius:999px;background:var(--sunk);color:var(--ink-2);border:1px solid var(--rule)}
 .dstat.accepted{background:#E6EFE9;color:var(--ok);border-color:#C3D8CC}
 .dstat.sent{background:#E8EEF9;color:#2C4C8C;border-color:#C8D5EE}
+.dstat.draft{background:var(--sunk);color:var(--ink-2,#555);border-style:dashed}
 .lines{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}
 .lines td{padding:4px 3px;vertical-align:top}
 .lines input{min-height:36px;padding:6px 8px;font-size:14px}
@@ -249,6 +250,7 @@ table.inv .sub{display:block;font-size:12px;color:var(--muted)}
 table.inv button.lnk{appearance:none;border:0;background:none;padding:0;font:600 14px var(--ui);color:var(--brass-ink);cursor:pointer;text-decoration:underline}
 .ist{font:600 11.5px var(--ui);padding:3px 8px;border-radius:999px;white-space:nowrap;border:1px solid var(--rule);background:var(--sunk);color:var(--ink-2)}
 .ist.paid{background:#E6EFE9;color:var(--ok);border-color:#C3D8CC}
+.ist.draft{background:var(--sunk);border-style:dashed}
 .ist.over{background:#FBEDEB;color:var(--bad);border-color:#EBC4BF}
 .ist.part{background:var(--brass-wash);color:var(--brass-ink);border-color:#DCD5B5}
 .ibar{position:sticky;top:104px;z-index:4;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--brass);
@@ -362,7 +364,7 @@ table.inv button.lnk{appearance:none;border:0;background:none;padding:0;font:600
     </div>
     <div id="iPanel"></div>
     <div class="card" style="padding:6px 10px"><div style="overflow-x:auto"><table class="inv" id="invTable"></table></div></div>
-    <p class="note" id="iNote" style="margin-top:8px">Every approved order with a price that isn't paid in full gets an invoice automatically, from its accepted quote or its price list. If the order's total changes before the invoice is emailed or paid, it's remade to match. You and your sales reps can still make invoices by hand on any order. Payments recorded here go on the order, like the ones you add there.</p>
+    <p class="note" id="iNote" style="margin-top:8px">Every approved order with a price that isn't paid in full gets a draft invoice automatically, made from its accepted quote or its price list. Nobody sees a draft until you send it: Send on the order, or select it here and Email. If the order's total changes before the invoice is emailed or paid, it's remade to match. You and your sales reps can still make invoices by hand on any order. Payments recorded here go on the order, like the ones you add there.</p>
   </section>
 
   <section id="v-buy" role="tabpanel" aria-labelledby="t-buy" hidden>
@@ -1016,7 +1018,7 @@ $("dSave").addEventListener("click",()=>{ DIRTY=true; ORDER_AUTO.flush().then(sa
 let SETTINGS={business:{name:"Club Clocks by Afternoon Golf Club",owner:"Rudy",email:"afternoongolfclub@gmail.com",phone:"",site:"clocks.afternoongolfclub.com",address:""},
   docs:{quoteDays:30,invoiceDays:14,quoteTerms:"",payment:"",invoiceTerms:""},ooo:{on:false,from:"",until:"",message:""}};
 const docUrl=d=>location.origin+(d.kind==="invoice"||/^INV/.test(d.no)?"/i/":"/q/")+d.token;
-const DSTAT={sent:"Sent",accepted:"Accepted",superseded:"Replaced",withdrawn:"Withdrawn"};
+const DSTAT={draft:"Draft, not sent",sent:"Sent",accepted:"Accepted",superseded:"Replaced",withdrawn:"Withdrawn"};
 const firstName=s=>String(s||"").trim().split(/\s+/)[0]||"";
 function docMessage(o,d,inv){
   const cu=o.order.customer||{}, b=SETTINGS.business, hi=firstName(cu.contact)?"Hi "+firstName(cu.contact)+", ":"Hi, ";
@@ -1043,13 +1045,35 @@ function drawDocs(){
         '<a class="btn" href="mailto:'+esc(cu.email||"")+'?subject='+encodeURIComponent(m.subject)+'&body='+encodeURIComponent(m.text)+'">Email</a>'+
         '<button class="btn" type="button" data-copy="'+esc(docUrl(d))+'">Copy link</button>'+
         '<a class="btn" href="'+esc(docUrl(d))+'" target="_blank" rel="noopener">Open</a>'+
-        (d.status==="sent"?'<button class="btn danger" type="button" data-wd="'+esc(d.no)+'">Withdraw</button>':'')+'</span>':'')+'</li>'; }).join("")
+        (d.status==="sent"?'<button class="btn danger" type="button" data-wd="'+esc(d.no)+'">Withdraw</button>':'')+'</span>':
+      d.status==="draft"?'<span class="acts"><button class="btn primary" type="button" data-send="'+esc(d.no)+'">Send</button>'+
+        '<button class="btn danger" type="button" data-wd="'+esc(d.no)+'">Withdraw</button></span>':'')+'</li>'; }).join("")
     :'<li class="note" style="display:block">No quotes or invoices yet. A quote takes this order\'s price; the customer accepts it from the link.</li>';
   $("dDocs").querySelectorAll("[data-copy]").forEach(b=>b.addEventListener("click",()=>navigator.clipboard.writeText(b.dataset.copy).then(()=>{ b.textContent="Copied"; },()=>{ b.textContent="Copy blocked"; })));
   $("dDocs").querySelectorAll("[data-wd]").forEach(b=>twoTap(b,async()=>{
     try{ const r=await api("orders/"+encodeURIComponent(CUR.id)+"/docs/"+encodeURIComponent(b.dataset.wd)+"/withdraw",{method:"POST"});
       mergeDocs(r.admin); drawDocs(); }catch(e){ $("dMsg").textContent=e.message; } }));
+  $("dDocs").querySelectorAll("[data-send]").forEach(b=>twoTap(b,()=>sendDraft(b.dataset.send,b)));
   if(!list.length) return;
+}
+/* Send on a draft invoice: with the shop's Gmail set up and an email on the order, it's emailed (Invoices-tab wording);
+   otherwise it's made live and your mail app opens with the message. Either way the club and its link can see it now. */
+async function sendDraft(no,btn){
+  const o=CUR.o, d=(CUR.admin.invoices||[]).find(x=>x.no===no); if(!d) return;
+  const to=((o.order.customer||{}).email||"").trim(); btn.disabled=true; $("dMsg").textContent="Sending "+no+"…";
+  try{
+    if(!MAIL) MAIL=await api("invoices/mail").catch(()=>({configured:false}));
+    if(MAIL.configured&&to){
+      const r=await api("invoices/send",{method:"POST",body:JSON.stringify({items:[{id:o.id,no}],subject:store.get("ccInvSubj")||DEF_SUBJ,text:store.get("ccInvText")||DEF_TEXT})});
+      const x=r.results[0]; if(!x.ok) throw new Error(x.error); mergeDocs(x.admin); $("dMsg").textContent=no+" emailed to "+x.to+".";
+    }else{
+      const r=await api("orders/"+encodeURIComponent(o.id)+"/docs/"+encodeURIComponent(no)+"/send",{method:"POST",body:"{}"}); mergeDocs(r.admin);
+      const m=docMessage(o,Object.assign({kind:"invoice"},d,{status:"sent"}),true);
+      if(to) location.href="mailto:"+to+"?subject="+encodeURIComponent(m.subject)+"&body="+encodeURIComponent(m.text);
+      $("dMsg").textContent=no+" is sent: the club can see it"+(to?"; finish the email in your mail app.":". Text or copy the link to them.");
+    }
+  }catch(e){ $("dMsg").textContent=e.message; btn.disabled=false; }
+  drawDocs(); if(!$("v-inv").hidden) renderInv();
 }
 // quote/invoice changes come back from the server; keep the rest of the sheet (and any unsaved edits) as they are
 function mergeDocs(adm){ ["quotes","invoices","status","history","updatedAt","price","ship","pricing","setup"].forEach(k=>{ if(adm[k]!==undefined&&(k==="quotes"||k==="invoices"||k==="updatedAt"||!DIRTY)) CUR.admin[k]=adm[k]; });
@@ -1655,17 +1679,17 @@ const shortDay=s=>{ const d=new Date(String(s).slice(0,10)+"T12:00:00"); return 
 function invRows(){
   const rows=[];
   ORDERS.forEach(o=>{
-    const live=((o.admin&&o.admin.invoices)||[]).filter(d=>d.status==="sent"||d.status==="accepted").sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));
+    const live=((o.admin&&o.admin.invoices)||[]).filter(d=>d.status==="sent"||d.status==="accepted"||d.status==="draft").sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));
     let left=paid(o);
     live.forEach(d=>{ const got=Math.min(+d.total||0,Math.max(0,left)); left-=got;
       const bal=Math.max(0,Math.round(((+d.total||0)-got)*100)/100), last=(d.emailed||[]).slice(-1)[0]||null;
-      const st=bal<=0.005?"paid":(d.dueDate&&d.dueDate<today()?"over":(got>0?"part":"open"));
+      const st=d.status==="draft"?(bal<=0.005?"paid":"draft"):bal<=0.005?"paid":(d.dueDate&&d.dueDate<today()?"over":(got>0?"part":"open"));
       rows.push({o,d,paidOn:got,bal,st,last,email:((o.order.customer||{}).email||"").trim()}); });
   });
   return rows.sort((a,b)=>String(b.d.createdAt).localeCompare(String(a.d.createdAt)));
 }
-const ISTL={paid:"Paid",over:"Overdue",part:"Part paid",open:"Unpaid"};
-const IFILTS=[["unpaid","Unpaid"],["over","Overdue"],["unsent","Not emailed"],["paid","Paid"],["all","All"]];
+const ISTL={draft:"Draft, not sent",paid:"Paid",over:"Overdue",part:"Part paid",open:"Unpaid"};
+const IFILTS=[["draft","Drafts"],["unpaid","Unpaid"],["over","Overdue"],["unsent","Not emailed"],["paid","Paid"],["all","All"]];
 function invVisible(rows){
   const q=$("iq").value.trim().toLowerCase();
   return rows.filter(r=>(IFILT==="all"||(IFILT==="unpaid"?r.st!=="paid":IFILT==="unsent"?!r.last&&r.st!=="paid":r.st===IFILT))&&

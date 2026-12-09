@@ -122,7 +122,8 @@ export async function makeDoc(id, kind, b, by) {
     const n = list.length + 1;
     const no = kind === 'quote' ? `Q-${digits}-${n}` : (n === 1 ? `INV-${digits}` : `INV-${digits}-${n}`);
     const days = parseInt(b.days, 10);
-    doc = { no, token, status: 'sent', createdAt: now, lines, ...t, notes: str(b.notes, 1500).trim(),
+    // an automatic invoice starts as a draft: nobody sees it until it's sent from the admin
+    doc = { no, token, status: kind === 'invoice' && b.auto === true ? 'draft' : 'sent', createdAt: now, lines, ...t, notes: str(b.notes, 1500).trim(),
       ...(by && by.rep ? { by: { rep: by.rep, name: str(by.name, 80) } } : {}),
       ...(b.auto === true ? { auto: true } : {}),          // made automatically for an approved order (Invoices tab)
       ...(kind === 'quote' ? { validUntil: addDays(Number.isFinite(days) ? days : settings.docs.quoteDays) }
@@ -228,3 +229,36 @@ export async function designFromOrder(id) {
     crest, crestOriginal, fromOrder: id, createdAt: new Date().toISOString() };
 }
 
+
+// --- the build brief for an order: pasted into a Claude chat in the 3D Prints project --------------
+export const SIZE_LABEL = { 516: 'Post clock · 516 mm (20.3 in)', 440: 'Post clock · 440 mm (17.3 in)', 363: 'Post clock · 363 mm (14.3 in)',
+  wall: 'Wall clock · 229 mm (9.0 in)' };
+export function shopBrief(order, id, why) {
+  const c = order.customer || {}, f = order.filaments || {};
+  const json = { size: order.size, ...(order.mount === 'desk' ? { mount: 'desk' } : {}), club_name: order.club_name, dial_text: order.dial_text || '', lower_line: order.lower_line || '',
+    crest: order.crest || '', ams: order.ams || [], printer: order.printer || 'p1s' };
+  return [
+    'Build the print files for this custom post clock order.', '',
+    `REQUEST ${id}${order.order_number ? ` · ORDER ${order.order_number}` : ''}`,
+    `- ${why}`,
+    `- Filed in the private repo afternoongolfclub/clock-pipeline at requests/${id}/ (order.json${order.crest ? ', crest' : ''}, this brief).`,
+    `- Run: python3 order_build.py requests/${id}/order.json`, '',
+    'ORDER',
+    `- ${order.spec ? 'Spec order (no customer yet)' : 'Club'}: ${c.club || '–'}`,
+    ...(c.contact ? [`- Contact: ${c.contact}`] : []), ...(c.email ? [`- Email: ${c.email}`] : []),
+    `- Quantity: ${c.quantity || 1}`, ...(c.needed_by ? [`- Needed by: ${c.needed_by}`] : []), ...(c.notes ? [`- Notes: ${c.notes}`] : []), '',
+    'CLOCK', `- ${SIZE_LABEL[order.size] || order.size}`, '',
+    'LETTERING (raised gold relief in the accent filament)',
+    `- Arched over the dial: ${order.club_name || '(none)'}`,
+    `- On the dial, under the XII: ${order.dial_text || '(none)'}`,
+    `- Under the dial: ${order.lower_line || '(none)'}`, '',
+    'CREST', order.crest ? `- requests/${id}/${order.crest}` : '- None', '',
+    'FILAMENT (one per AMS slot)',
+    `- Dial: ${f.dial || '–'}`, `- Housing: ${f.housing || '–'}`, `- Accents: ${f.accents || '–'}`, `- Numerals: ${f.numerals || '–'}`, '',
+    `ORDER JSON (same as requests/${id}/order.json)`, JSON.stringify(json), '',
+    'DELIVER',
+    '- Use the post clock pipeline (order_build.py): it writes Bambu Studio 3MF plates for the P1S with AMS, colors in slots 1-4.',
+    "- If it stops on a lettering warning, tell me the cap heights rather than shortening the wording yourself.",
+    '- Flag anything that will not print cleanly at a 0.4 mm (0.016 in) nozzle before I slice it.',
+  ].join('\n');
+}

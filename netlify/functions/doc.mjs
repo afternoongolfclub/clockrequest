@@ -34,6 +34,7 @@ export default async (req) => {
       const x = await load(token);
       if (!x) return json({ error: 'This link is not valid.' }, 404);
       const { link, order, admin, doc } = x;
+      if (doc.status === 'draft') return json({ error: 'This link is not valid.' }, 404);   // not sent yet
       const s = await getSettings();
       const cu = order.customer || {};
       const paid = Math.round((admin.payments || []).reduce((t, p) => t + (+p.amount || 0), 0) * 100) / 100;
