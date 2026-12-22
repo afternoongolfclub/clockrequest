@@ -57,7 +57,8 @@ const BRANCH = 'main';
 const STATUSES = ['new', 'quoted', 'approved', 'printing', 'ready', 'delivered', 'cancelled'];
 const ID = /^[A-Za-z0-9-]{1,40}$/;
 const FILE = /^crest(_original)?\.(png|jpe?g|svg|webp)$/;
-const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', svg: 'image/svg+xml', webp: 'image/webp', pdf: 'application/pdf' };
+const PRINT = /^all_plates\.3mf$/;          // print files the PC build copies into requests/<id>/ (not copied to reorders)
+const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', svg: 'image/svg+xml', webp: 'image/webp', pdf: 'application/pdf', '3mf': 'model/3mf' };
 const PHOTO = /^\d{8}-\d{6}-[a-z0-9]{4}\.(jpg|png)$/;
 const RECEIPT = /^p[a-z0-9]{6,24}-[a-z0-9]{4}\.(jpg|png|pdf)$/;
 const UPLOAD_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf' };
@@ -506,7 +507,7 @@ async function listOrders() {
       }
       if (Object.keys(cu).length) order.customer = cu;
     }
-    return order && { id: o.id, files: o.files.filter((f) => FILE.test(f)), photos: (o.photos || []).sort(), order, admin };
+    return order && { id: o.id, files: o.files.filter((f) => FILE.test(f) || PRINT.test(f)), photos: (o.photos || []).sort(), order, admin };
   }));
   const out = rows.filter(Boolean);
   await numberUnnumbered(out);
@@ -554,12 +555,13 @@ export default async (req) => {
         return json({ ok: true, admin });
       }
     }
-    if (parts[0] === 'file' && parts.length === 3 && ID.test(parts[1]) && FILE.test(parts[2]) && req.method === 'GET') {
+    if (parts[0] === 'file' && parts.length === 3 && ID.test(parts[1]) && (FILE.test(parts[2]) || PRINT.test(parts[2])) && req.method === 'GET') {
       const r = await gh(`contents/requests/${parts[1]}/${parts[2]}?ref=${BRANCH}`, { headers: { Accept: 'application/vnd.github.raw' } });
       if (!r.ok) return json({ error: 'No such file' }, 404);
       const ext = parts[2].split('.').pop().toLowerCase();
       return new Response(await r.arrayBuffer(), {
-        headers: { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': 'private, max-age=3600',
+        headers: { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': ext === '3mf' ? 'private, no-cache' : 'private, max-age=3600',
+                   ...(ext === '3mf' ? { 'content-disposition': `attachment; filename="${parts[1]}_${parts[2]}"` } : {}),
                    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'", 'x-content-type-options': 'nosniff' },
       });
     }

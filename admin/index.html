@@ -882,6 +882,11 @@ function renderOrder(){
     ((a.history||[]).length?'<p class="note" style="margin:8px 0 0">'+(a.history||[]).slice(-4).map(h=>esc(SLABEL[h.status]||h.status)+' '+esc(String(h.at).slice(0,10))).join(" → ")+'</p>':'')+
     (["ready","delivered"].includes(a.status)&&!(o.photos||[]).length?'<p class="note" id="dNoPhoto" style="margin:8px 0 0;color:var(--warn)">No photo of the finished clock yet: add one below.</p>':'')+'</div>'+
 
+    '<div class="card"><h2>Print files</h2>'+(o.files.includes("all_plates.3mf")?
+      '<p style="margin:0"><a class="btn" href="'+fileUrl("all_plates.3mf")+'" download="'+esc((onum(o)||o.id)+"_all_plates.3mf")+'">Download all plates (3MF)</a></p>'+
+      '<p class="note" style="margin:8px 0 0">One Bambu Studio project with every piece, built on the PC when the order was filed. Plates marked OPTIONAL are for the desk version.</p>':
+      '<p class="note" style="margin:0">Not built yet. New and spec orders build on the PC within a few minutes of being filed; reload to check.</p>')+'</div>'+
+
     '<div class="card"><h2>Quote and payments</h2>'+
       '<div class="seg2" id="dPricing" role="group" aria-label="Price list">'+
         [["wholesale","Wholesale "+money0(listPrice(size(o),"wholesale",o))],["retail","Retail "+money0(listPrice(size(o),"retail",o))],["custom","Custom"]]
