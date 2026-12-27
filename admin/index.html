@@ -49,9 +49,18 @@ a{color:var(--brass-ink)}
 .brand h1{font:600 20px/1.1 var(--display);margin:0}
 .brand small{display:block;font:500 12px var(--ui);color:var(--muted)}
 .brand .sp{flex:1}
-.tabs{display:flex;gap:4px;max-width:1240px;margin:8px auto 0;overflow-x:auto}
+.tabs{display:flex;gap:4px;max-width:1240px;margin:8px auto 0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-padding:0 24px}
+.tabs::-webkit-scrollbar{display:none}
 .tabs button{appearance:none;border:0;background:none;font:600 14px var(--ui);color:var(--muted);
-  padding:10px 14px;border-bottom:2px solid transparent;cursor:pointer;min-height:44px}
+  padding:10px 14px;border-bottom:2px solid transparent;cursor:pointer;min-height:44px;flex:none;white-space:nowrap}
+.brand .btn{white-space:nowrap}
+@media(max-width:560px){
+  .brand{flex-wrap:wrap;row-gap:8px}
+  .brand .sp{flex-basis:100%;height:0}
+  .brand .btn{flex:1;justify-content:center;text-align:center;min-height:40px;padding:8px 10px;font-size:13.5px}
+  .tabs{margin-left:calc(-1*max(3vw,14px));margin-right:calc(-1*max(3vw,14px));padding:0 max(3vw,14px)}
+  .tabs button{padding:10px 11px}
+}
 .tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--brass)}
 main{max-width:1240px;margin:0 auto;padding:18px max(3vw,14px) 60px}
 .card{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:16px 18px;box-shadow:var(--shadow)}
@@ -1854,7 +1863,7 @@ function show(v){
   if(v==="inv") renderInv();
   ["dash","orders","inv","buy","clubs","cost","set"].forEach(x=>{ $("v-"+x).hidden=x!==v; $("t-"+x).setAttribute("aria-selected",x===v); });
 }
-document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>show(b.dataset.v)));
+document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{ show(b.dataset.v); try{ b.scrollIntoView({block:"nearest",inline:"nearest",behavior:"smooth"}); }catch(e){} }));
 window.addEventListener("beforeunload",e=>{ if(DIRTY||BDIRTY){ e.preventDefault(); e.returnValue=""; } });
 // leaving the tab or app: save anything still waiting
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") [ORDER_AUTO,SET_AUTO,COST_AUTO,CLUB_AUTO,LOC_AUTO].forEach(x=>x.flush()); });
