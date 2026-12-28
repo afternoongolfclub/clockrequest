@@ -176,6 +176,14 @@ input[readonly]{background:var(--sunk);color:var(--ink-2)}
 .phead{position:sticky;top:0;z-index:2;background:var(--surface);border-bottom:1px solid var(--rule);display:flex;gap:10px;align-items:center;
   padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top))}
 .phead h2{font:600 18px/1.2 var(--display);margin:0;flex:1}
+.phead h2{min-width:0;overflow-wrap:anywhere}
+#dPill{display:flex;flex-wrap:wrap;gap:4px}
+@media(max-width:560px){
+  .phead{flex-wrap:wrap;row-gap:6px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top))}
+  .phead .btn{min-height:38px;padding:6px 10px;font-size:13.5px}
+  .phead h2{font-size:17px}
+  #dPill{order:5;flex-basis:100%}
+}
 .pbody{padding:14px 16px 90px;display:grid;gap:12px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 @media(max-width:560px){.two{grid-template-columns:minmax(0,1fr)}}
@@ -204,6 +212,12 @@ table.pay input,table.pay select{padding:6px 8px}
   table.pay td{display:block;width:auto!important;padding:0;border:0}
   table.pay td:nth-child(3){grid-column:1}table.pay td:nth-child(4){grid-column:2}table.pay td:nth-child(5){grid-column:3;grid-row:1}
 }
+.consign{margin:12px 0 0;padding:10px 12px;background:var(--sunk);border:1px solid var(--rule-soft);border-radius:10px}
+.consign .chk{margin:0}
+.consign .crow{margin-top:8px}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper .btn{min-width:44px;min-height:40px;justify-content:center;font-size:18px;padding:0}
+.stepper input{width:72px;text-align:center}
 .pfoot{position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--rule);display:flex;gap:10px;align-items:center;
   padding:10px 16px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
 .pfoot .msg{flex:1;font-size:13px;color:var(--muted)}
@@ -725,7 +739,13 @@ const autoPrice=(o,a)=>{ const m=a.pricing||defaultPricing(o,a); if(m!=="wholesa
 // a saved quote wins; otherwise an order is priced from the wholesale list by default (spec orders have no customer price)
 const price=o=>{ const a=o.admin||{}; if(+a.price>0) return +a.price; if(isSpec(o)) return 0; return autoPrice(o,a); };
 const ship=o=>(o.admin&&+o.admin.ship)||0;          // shipping and handling, on top of the price
-const billed=o=>price(o)+ship(o);
+const full=o=>price(o)+ship(o);                       // the whole order, quoted
+// consignment: the club only owes for clocks that have sold. One-time charges (setup fee, custom colors,
+// shipping and handling) come due with the first sale.
+const isConsign=o=>!!(o.admin&&o.admin.consign);
+const soldN=o=>Math.min(qty(o),Math.max(0,parseInt((o.admin&&o.admin.sold)||0,10)||0));
+const billed=o=>{ if(!isConsign(o)) return full(o); const n=soldN(o); if(!n) return 0;
+  const { lines, ship }=docLines(o,o.admin||{},"invoice"); return Math.round((lines.reduce((t,l)=>t+l.qty*l.unit,0)+(+ship||0))*100)/100; };
 const paid=o=>((o.admin&&o.admin.payments)||[]).reduce((s,p)=>s+(+p.amount||0),0);
 const due=o=>(o.admin&&o.admin.promised)||(o.order.customer&&o.order.customer.needed_by)||"";
 const open=o=>!["delivered","cancelled"].includes(status(o));
@@ -764,12 +784,15 @@ function renderDash(){
     [ORDERS.filter(open).length,"open orders",""],
     [dueSoon.length,"due in the next 14 days",dueSoon.some(o=>due(o)<today())?"warn":""],
     [money0(owed),"owed on approved orders",owed>0?"warn":""],
+    ...(()=>{ const cs=live.filter(o=>isConsign(o)&&soldN(o)<qty(o)); if(!cs.length) return [];
+      const v=cs.reduce((t,o)=>t+Math.max(0,full(o)-billed(o)),0), n=cs.reduce((t,o)=>t+qty(o)-soldN(o),0);
+      return [[money0(v),n+" clock"+(n===1?"":"s")+" out on consignment, not owed until sold",""]]; })(),
     [money0(inMonth),"taken this month",""],
     [money0(inYear),"taken in "+y,""],
     [money0(spent(y)),"spent on purchases in "+y,""],
     [money0(inYear-spent(y)),"net in "+y+" (taken − spent)",inYear-spent(y)<0?"warn":""],
     [money0(profit),"profit on "+doneYear.length+" delivered this year",""],
-    [quoted.length+" · "+money0(quoted.reduce((s,o)=>s+billed(o),0)),"quotes waiting on a yes",""],
+    [quoted.length+" · "+money0(quoted.reduce((s,o)=>s+full(o),0)),"quotes waiting on a yes",""],
   ];
   $("kpis").innerHTML=k.map(x=>'<div class="kpi '+x[2]+'"><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>').join("");
   $("board").innerHTML=STATUSES.filter(s=>s[0]!=="cancelled").map(s=>'<div role="button" tabindex="0" data-s="'+s[0]+'"><b>'+
@@ -826,7 +849,7 @@ function renderOrders(){
     const p=billed(o), bal=p-paid(o);
     return '<button class="orow" type="button" data-id="'+esc(o.id)+'"><span class="thumb">'+th+'</span><span><h3>'+(onum(o)?'<span class="onum-t">'+esc(onum(o))+'</span> ':'')+esc(club(o))+'</h3>'+
       '<span class="meta">'+(isSpec(o)?'<b>Spec</b> · ':isReorder(o)?'Reorder · ':'')+esc(SIZEL[size(o)])+(isDeskO(o)?' desk':'')+' × '+qty(o)+' · '+esc(o.order.club_name||"")+(due(o)?' · due '+esc(due(o)):'')+((o.photos||[]).length?' · '+o.photos.length+' photo'+(o.photos.length>1?'s':''):'')+(o.admin&&locName(o.admin.location)?' · 🖨 '+esc(locName(o.admin.location)):'')+(o.admin&&repName(o.admin.rep)?' · '+esc(repName(o.admin.rep)):'')+'</span></span>'+
-      '<span class="r"><span class="pill '+status(o)+'">'+SLABEL[status(o)]+'</span><span class="num note">'+(isSpec(o)&&!p?'spec · cost '+money(cost(o)):p?money(p)+(bal>0.005&&status(o)!=="cancelled"?' · '+money(bal)+' owed':' · paid'):'no quote')+'</span></span></button>';
+      '<span class="r"><span class="pill '+status(o)+'">'+SLABEL[status(o)]+'</span><span class="num note">'+(isConsign(o)?'consignment · '+soldN(o)+' of '+qty(o)+' sold'+(bal>0.005&&status(o)!=="cancelled"?' · '+money(bal)+' owed':''):isSpec(o)&&!p?'spec · cost '+money(cost(o)):p?money(p)+(bal>0.005&&status(o)!=="cancelled"?' · '+money(bal)+' owed':' · paid'):'no quote')+'</span></span></button>';
   }).join(""):'<div class="empty">No orders here.</div>';
   $("orders").querySelectorAll(".orow").forEach(b=>b.addEventListener("click",()=>openOrder(b.dataset.id)));
 }
@@ -877,7 +900,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("sheet").hidden
 function renderOrder(){
   const o=CUR.o, a=CUR.admin, od=o.order, cu=od.customer||{}, fl=od.filaments||{};
   $("dEditSpec").hidden=!isSpec(o);
-  const q=qty(o), c=costPer(size(o)), cst=c.total*q, pr=+a.price||0, sh=+a.ship||0, p=pr+sh, pd=(a.payments||[]).reduce((s,x)=>s+(+x.amount||0),0);
+  const q=qty(o), c=costPer(size(o)), cst=c.total*q, pr=+a.price||0, sh=+a.ship||0, p=pr+sh, pd=(a.payments||[]).reduce((s,x)=>s+(+x.amount||0),0), cons=!!a.consign, owedNow=cons?billed(Object.assign({},o,{admin:a})):p;
   $("dTitle").textContent=club(o);
   $("dPill").innerHTML=(onum(o)?'<span class="pill onum">'+esc(onum(o))+'</span> ':'')+'<span class="pill '+esc(a.status||"new")+'">'+SLABEL[a.status||"new"]+'</span>'+
     (isSpec(o)?' <span class="pill spec">Spec</span>':isReorder(o)?' <span class="pill reorder">Reorder</span>':'')+
@@ -911,12 +934,18 @@ function renderOrder(){
       '<div><label class="f" for="dLoc">Print location</label><select id="dLoc"><option value="">Not assigned</option>'+LOCS.filter(l=>l.active!==false||l.id===a.location).map(l=>'<option value="'+esc(l.id)+'"'+(a.location===l.id?' selected':'')+'>'+esc(l.name)+'</option>').join("")+'</select></div>'+
       '<div><label class="f" for="dRep">Sales rep</label><select id="dRep"><option value="">None (house)</option>'+TEAM.filter(r=>r.active!==false||r.id===a.rep).map(r=>'<option value="'+esc(r.id)+'"'+(a.rep===r.id?' selected':'')+'>'+esc(r.name)+'</option>').join("")+'</select></div></div>'+
       '<div class="money"><div><b>'+(p?money(p):"–")+'</b><span>'+(sh?"quoted, incl. "+money(sh)+" S&amp;H":"quoted")+'</span></div><div><b>'+money(pd)+'</b><span>paid</span></div>'+
-      '<div><b style="color:'+(p-pd>0.005?"var(--warn)":"var(--ok)")+'">'+(p?money(Math.max(0,p-pd)):"–")+'</b><span>still owed</span></div>'+
+      '<div><b style="color:'+(owedNow-pd>0.005?"var(--warn)":"var(--ok)")+'">'+(p?money(Math.max(0,owedNow-pd)):"–")+'</b><span>'+(cons?'owed on '+Math.min(q,+a.sold||0)+' sold':'still owed')+'</span></div>'+
       '<div><b>'+(pr?money(pr-cst):"–")+'</b><span>profit · cost '+money(cst)+'</span></div></div>'+
       '<p class="note" style="margin:8px 0 0">Cost is '+money(c.total)+' per clock × '+q+' from Costing. Wholesale is your published price list ('+(WHOLESALE?'refreshed '+esc(String(WHOLESALE.updatedAt).slice(0,10)):'not refreshed yet, so Costing at '+COST.margin+'% rounded to $5')+'); retail is double. Costing today: '+(c.price?money(c.price):"–")+' per clock.</p>'+
       (()=>{ const bl=BUYS.filter(b=>b.order===o.id); if(!bl.length) return "";
         return '<p class="note" style="margin:8px 0 0">Bought for this order: '+bl.map(b=>esc(b.item||b.vendor)+' '+money(+b.amount||0)).join(" · ")+
           ' (total '+money(bl.reduce((s,b)=>s+(+b.amount||0),0))+'). The profit figure uses Costing, not these.</p>'; })()+
+      '<div class="consign"><label class="chk"><input type="checkbox" id="dConsign"'+(cons?' checked':'')+'> Consignment: the club pays only as clocks sell</label>'+
+        (cons?'<div class="crow"><label class="f" for="dSold">Sold so far</label><div class="stepper"><button class="btn" type="button" id="dSoldM" aria-label="One fewer sold">−</button>'+
+          '<input id="dSold" type="number" min="0" max="'+q+'" step="1" inputmode="numeric" value="'+Math.min(q,+a.sold||0)+'"><button class="btn" type="button" id="dSoldP" aria-label="One more sold">+</button>'+
+          '<span class="note">of '+q+'</span></div></div>'+
+          '<p class="note" style="margin:6px 0 0">Nothing is owed until a clock sells. Each sale adds that clock to what\'s owed and makes an invoice for it; '+
+          'setup, custom colors and S&amp;H come due with the first sale. '+(q-Math.min(q,+a.sold||0))+' unsold ('+money(Math.max(0,p-owedNow))+') stay off the books.</p>':'')+'</div>'+
       '<table class="pay"><tbody id="dPays"></tbody></table>'+
       '<button class="btn" id="dAddPay" type="button" style="margin-top:8px">+ Record a payment</button></div>'+
 
@@ -1000,6 +1029,10 @@ function renderOrder(){
     if(a.pricing==="wholesale"||a.pricing==="retail") a.price=autoPrice(o,a); else if(a.pricing==="none") a.price=0; dirty(); renderOrder(); }));
   if($("dSetup")) $("dSetup").addEventListener("change",e=>{ a.setup=e.target.checked; a.price=autoPrice(o,a); dirty(); renderOrder(); });
   $("dShip").addEventListener("change",e=>{ a.ship=+e.target.value||0; dirty(); renderOrder(); });
+  $("dConsign").addEventListener("change",e=>{ a.consign=e.target.checked; if(!a.consign) delete a.sold; else a.sold=+a.sold||0; dirty(); renderOrder(); });
+  if($("dSold")){ const setSold=n=>{ a.sold=Math.min(qty(o),Math.max(0,n|0)); dirty(); renderOrder(); };
+    $("dSold").addEventListener("change",e=>setSold(+e.target.value||0));
+    $("dSoldM").addEventListener("click",()=>setSold((+a.sold||0)-1)); $("dSoldP").addEventListener("click",()=>setSold((+a.sold||0)+1)); }
   drawDocs();
   $("dNewQuote").addEventListener("click",()=>docEditor("quote"));
   $("dNewInv").addEventListener("click",()=>docEditor("invoice"));
@@ -1089,7 +1122,10 @@ function docLines(o,a,kind){
     if(setup) lines.push({desc:"Setup fee, first run of this design",qty:1,unit:setup});
     if(colors) cc.forEach(c=>lines.push({desc:"Custom color: "+String(c).replace(/\s*#[0-9A-Fa-f]{6}/,"").replace(/^PLA (Basic|Matte|Metal) /,"")+" (per order)",qty:1,unit:CUSTOM_FEE}));
   }
-  return { lines, ship: inv&&acc?acc.ship:(+a.ship||0) };
+  let shipAmt=inv&&acc?acc.ship:(+a.ship||0);
+  if(inv&&a.consign){ const n=Math.min(q,Math.max(0,+a.sold||0));
+    lines=n?lines.map((l,i)=>i===0?Object.assign({},l,{qty:n,desc:l.desc+" (consignment: "+n+" of "+q+" sold)"}):l):[]; if(!n) shipAmt=0; }
+  return { lines, ship: shipAmt };
 }
 function docEditor(kind){
   const o=CUR.o, a=CUR.admin, inv=kind==="invoice";
@@ -1705,8 +1741,9 @@ async function autoInvoices(onlyId){
   try{
     for(const o of ORDERS){
       if(onlyId&&o.id!==onlyId) continue;
-      const a=o.admin||{}; if(!BILLABLE.includes(status(o))||!(billed(o)>0)) continue;
-      if(CUR&&CUR.o===o&&DIRTY) continue;
+      const a=o.admin||{}; if(CUR&&CUR.o===o&&DIRTY) continue;
+      if(a.consign&&BILLABLE.includes(status(o))){ made+=await consignInvoices(o); continue; }
+      if(!BILLABLE.includes(status(o))||!(billed(o)>0)) continue;
       const live=(a.invoices||[]).filter(d=>d.status!=="withdrawn");
       // paid in full: no automatic invoice. One made for an order that was already paid (nothing emailed,
       // no payment recorded against it, every payment dated before it) is withdrawn.
@@ -1735,6 +1772,28 @@ async function autoInvoices(onlyId){
   AUTO_INV_BUSY=false;
   if(made){ renderOrders(); renderDash(); if(!$("v-inv").hidden) renderInv(); }
   return made;
+}
+// Consignment: invoices follow sales. The first invoice carries the clocks sold so far plus the one-time
+// charges; later sales get their own invoice for just the new clocks. Our newest invoice, if nobody has
+// emailed it or been paid on it, is remade instead, and one made before the order went on consignment is withdrawn.
+async function consignInvoices(o){
+  const a=o.admin||{}, live=(a.invoices||[]).filter(d=>d.status!=="withdrawn").sort((x,y)=>String(x.createdAt).localeCompare(String(y.createdAt)));
+  const want=billed(o); let made=0;
+  const withdraw=async d=>{ const r=await api("orders/"+encodeURIComponent(o.id)+"/docs/"+encodeURIComponent(d.no)+"/withdraw",{method:"POST",body:"{}"});
+    o.admin=Object.assign({},o.admin,r.admin); if(CUR&&CUR.o===o) mergeDocs(r.admin); made++; };
+  const last=live[live.length-1], older=live.slice(0,-1).reduce((t,d)=>t+docTotal(d),0);
+  const untouched=last&&last.auto&&!(last.emailed||[]).length&&!(paid(o)>older+0.005);
+  let have=live.reduce((t,d)=>t+docTotal(d),0);
+  if(untouched&&(Math.abs(have-want)>0.005)){ await withdraw(last); have=older; }
+  if(want-have<=0.005) return made;
+  const { lines, ship }=docLines(o,o.admin||{},"invoice");
+  let L=lines, S=ship;
+  if(have>0.005){   // already billed some: invoice just the newly sold clocks
+    const u=+lines[0].unit||0, n=u?Math.round((want-have)/u):0; if(n<1) return made;
+    L=[{desc:lines[0].desc.replace(/ \(consignment:.*\)$/,"")+" (consignment: "+n+" more sold)",qty:n,unit:u}]; S=0;
+  }
+  const r=await api("orders/"+encodeURIComponent(o.id)+"/invoices",{method:"POST",body:JSON.stringify({lines:L,ship:S,auto:true})});
+  o.admin=Object.assign({},o.admin,r.admin); if(CUR&&CUR.o===o) mergeDocs(r.admin); return made+1;
 }
 function renderInv(){
   const all=invRows(), byKey=new Map(all.map(r=>[IKEY(r),r]));

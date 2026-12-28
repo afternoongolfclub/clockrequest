@@ -211,7 +211,8 @@ function cleanAdmin(b, prev) {
     price: num(b.price),
     pricing: PRICING.includes(b.pricing) ? b.pricing : (prev?.pricing || 'custom'),   // which price list the quote came from
     setup: !!b.setup,                 // first-run setup fee included in the price
-    ship: num(b.ship),               // shipping and handling charged on top, set per order by quantity and destination
+    ship: num(b.ship),
+    ...(b.consign ? { consign: true, sold: Math.max(0, Math.min(9999, parseInt(b.sold, 10) || 0)) } : {}),   // on consignment: owed only as clocks sell               // shipping and handling charged on top, set per order by quantity and destination
     promised: str(b.promised, 10),
     rep: REP_ID.test(b.rep || '') ? b.rep : '',          // the sales rep this order counts for
     location: /^l[a-z0-9]{4,20}$/.test(b.location || '') ? b.location : '',   // where it gets printed
